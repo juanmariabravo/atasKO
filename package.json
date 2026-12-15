@@ -6,9 +6,10 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"supabase/**/*.test.ts\" \"validacion-trafico/**/*.test.ts\" \"app/src/**/*.test.ts\"",
     "test:db": "supabase test db",
-    "supabase": "supabase"
+    "supabase": "supabase",
+    "tipos": "supabase gen types typescript --local > app/src/lib/tipos-bd.ts"
   },
   "devDependencies": {
     "supabase": "^3.6.0"

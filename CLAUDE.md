@@ -11,7 +11,7 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 | `supabase/` | Configuración local (`config.jsonc`), migraciones y Edge Functions |
 | `supabase/functions/comprobar/` | Edge Function que llama el cron cada 15 s si algo vence (`lanzar_comprobaciones`). Protegida con `CRON_SECRETO`, no con sesión de usuario |
 | `supabase/functions/salud/` | Estado del planificador. La consulta cada hora `.github/workflows/vigilancia.yml`; si falla, GitHub manda un correo |
-| `app/` | App con Expo y React Native (pendiente, fase 4) |
+| `app/` | App con Expo SDK 58, Expo Router (`app/src/app/`) y TypeScript. Lee `app/AGENTS.md`: consultar la documentación de la SDK 58, no la memoria. Instalar con `npx expo install`. Variables en `app/.env` (copia de `env.ejemplo`) |
 
 ## Decisiones
 
@@ -34,6 +34,8 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 - TypeScript en todo el proyecto. El código de `_shared/` debe funcionar en Node y en Deno: sin `enum`, `namespace` ni dependencias, imports con extensión `.ts`.
 - Pruebas: `npm test` (TypeScript, `node --test`) y `npm run test:db` (base de datos, pgTAP en `supabase/tests/database/`). Tras cambiar migraciones: `npx supabase db reset`. Supabase local: `npx supabase start` con Docker Desktop abierto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
 - Textos de la app y del código en español.
+- App: comprobar con `npx tsc --noEmit` (en `app/`); la lógica sin React Native va en `app/src/lib/` con pruebas `*.test.ts` (se ejecutan con `npm test` desde la raíz). Tipos de la base de datos: `npm run tipos`.
+- Si `npx supabase start` falla al descargar una imagen tras `supabase link`, borrar `supabase/.temp/rest-version` (versión de la nube que no existe como imagen).
 - La lógica del motor va en `_shared/motor.ts` con dependencias inyectadas, probada con `node --test`. `comprobar/index.ts` solo une piezas.
 - Variables de las funciones en local: `supabase/functions/.env` (copia de `env.ejemplo`). Secretos del cron en Vault (`supabase/seed.sql` en local).
 - Nunca leer, mostrar ni subir claves (`.env`).
