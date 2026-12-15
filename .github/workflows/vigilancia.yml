@@ -28,10 +28,21 @@ jobs:
             echo "::notice::Sin desplegar todavía: faltan los secretos URL_FUNCIONES y CRON_SECRETO."
             exit 0
           fi
+          # Quita espacios, saltos de línea y comillas que se cuelan al pegar el secreto, y la barra final.
+          url=$(printf '%s' "$URL_FUNCIONES" | tr -d '[:space:]"'"'" | sed 's#/*$##')
+          case "$url" in
+            https://*.supabase.co/functions/v1) ;;
+            *) echo "::error::URL_FUNCIONES debe ser como https://<proyecto>.supabase.co/functions/v1"; exit 1 ;;
+          esac
+          secreto=$(printf '%s' "$CRON_SECRETO" | tr -d '[:space:]')
           codigo=$(curl -sS -o respuesta.json -w '%{http_code}' --max-time 60 \
-            -H "x-cron-secreto: $CRON_SECRETO" "$URL_FUNCIONES/salud" || echo 000)
-          cat respuesta.json 2>/dev/null; echo
-          if [ "$codigo" != "200" ]; then
-            echo "::error::El planificador no está sano (HTTP $codigo)"
+            -H "x-cron-secreto: $secreto" "$url/salud" || true)
+          cat respuesta.json 2>/dev/null || true
+          echo
+          if [ "$codigo" = "401" ]; then
+            echo "::error::La función salud rechaza el secreto: CRON_SECRETO de GitHub no coincide con el de las funciones"
+            exit 1
+          elif [ "$codigo" != "200" ]; then
+            echo "::error::El planificador no está sano (HTTP ${codigo:-sin respuesta})"
             exit 1
           fi
