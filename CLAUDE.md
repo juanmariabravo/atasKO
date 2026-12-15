@@ -17,6 +17,7 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 - Orden de trabajo: motor de alertas (fase 3) antes que el diseño de pantallas. La fase 1 se da por cerrada con que las API respondan bien, sin recoger semanas de datos.
 - Supabase se desarrolla en local con Docker y la CLI; el proyecto en la nube se usa solo para desplegar.
 - Horarios por día: un viaje repetido tiene una hora de salida propia para cada día de la semana (tabla `horarios`). Una fecha concreta manda sobre el día de la semana.
+- Sin horas de silencio: callarían avisos de viajes programados a propósito. En su lugar, «silenciar por hoy» (`silenciar_hoy`): de un viaje o de todos los del usuario, hasta el día siguiente.
 - Única regla de alerta: previsión > máximo del usuario. Un aviso por viaje y día como mucho.
 - El servidor comprueba; el móvil solo recibe el push. Cada viaje guarda su próxima comprobación en UTC y su zona horaria.
 - Comprobaciones con clave única (viaje y fecha), `FOR UPDATE SKIP LOCKED` y descarte si ya pasó la hora de salida.

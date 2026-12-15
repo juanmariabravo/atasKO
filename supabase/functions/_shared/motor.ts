@@ -72,6 +72,7 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
       to,
       title: texto.titulo,
       body: cuerpo,
+      categoryId: "aviso",
       data: { comprobacion_id: c.id, viaje_id: c.viaje_id },
     })));
     const fallos = resultados.flatMap((r) => (r.ok ? [] : [r.error]));

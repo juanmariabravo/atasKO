@@ -23,11 +23,7 @@ create table public.perfiles (
   proveedor text not null default 'tomtom' check (proveedor in ('tomtom', 'google')),
   antelacion smallint not null default 5 check (antelacion between 1 and 120),
   avisos_activos boolean not null default true,
-  -- Horas de silencio, en hora local del usuario. Ambas o ninguna.
-  silencio_inicio time,
-  silencio_fin time,
-  creado_en timestamptz not null default now(),
-  check ((silencio_inicio is null) = (silencio_fin is null))
+  creado_en timestamptz not null default now()
 );
 
 create table public.dispositivos (
@@ -84,7 +80,8 @@ create table public.comprobaciones (
   salida_en timestamptz not null,
   comprobar_en timestamptz not null,
   estado text not null default 'pendiente'
-    check (estado in ('pendiente', 'en_curso', 'normal', 'aviso', 'sin_datos', 'descartada')),
+    -- silenciada: el usuario pidió «silenciar por hoy» antes de que se comprobara.
+    check (estado in ('pendiente', 'en_curso', 'normal', 'aviso', 'sin_datos', 'descartada', 'silenciada')),
   intentos smallint not null default 0,
   reclamada_en timestamptz,
   terminada_en timestamptz,

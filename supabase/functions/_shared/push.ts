@@ -1,6 +1,13 @@
 // Envío de avisos con Expo Push, que entrega en Android (FCM) y en iPhone (APNs) con una sola llamada.
 
-export type MensajePush = { to: string; title: string; body: string; data?: Record<string, unknown> };
+export type MensajePush = {
+  to: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  /** Categoría que la app registra con sus botones («aviso»: abrir la ruta, silenciar por hoy). */
+  categoryId?: string;
+};
 export type ResultadoPush = { ok: true } | { ok: false; error: string };
 
 export interface Push {

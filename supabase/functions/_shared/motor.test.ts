@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { procesar, procesarTodas, type Dependencias, type Reclamada } from "./motor.ts";
 import type { Proveedor } from "./proveedores.ts";
+import type { MensajePush } from "./push.ts";
 
 const ahora = new Date("2026-12-16T06:55:00Z");
 const reclamada = (cambios: Partial<Reclamada> = {}): Reclamada => ({
@@ -14,7 +15,7 @@ const reclamada = (cambios: Partial<Reclamada> = {}): Reclamada => ({
 function falsas(minutos: number | Error, opciones: { tokens?: string[]; alertaNueva?: boolean; pushFalla?: boolean } = {}) {
   const registro = {
     consultas: [] as { proveedor: string; salida: Date }[],
-    push: [] as { to: string; title: string; body: string }[],
+    push: [] as MensajePush[],
     alertas: [] as number[],
     terminadas: [] as { id: number; estado: string; error?: string }[],
   };
@@ -60,6 +61,8 @@ test("con atasco: registra la alerta, envía el push con cifras concretas y cier
   assert.equal(registro.push.length, 2);
   assert.equal(registro.push[0].title, "Trabajo: 43 min, 8 más que tu máximo");
   assert.match(registro.push[0].body, /^Sales en 5 min/);
+  // La app muestra en el aviso los botones de esta categoría: abrir la ruta y silenciar por hoy.
+  assert.equal(registro.push[0].categoryId, "aviso");
   assert.deepEqual(registro.terminadas, [{ id: 1, estado: "aviso", error: undefined }]);
 });
 

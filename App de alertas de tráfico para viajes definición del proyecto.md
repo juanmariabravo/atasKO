@@ -23,7 +23,7 @@ El MVP hace una sola cosa bien: avisar a tiempo de que un viaje programado en co
 | Rutas | Origen, destino y hasta 2 paradas; ruta más rápida | Ruta fija elegida en el mapa, alternativas | Navegación giro a giro |
 | Horario | Hora de salida, que puede ser distinta cada día | Hora de llegada opcional, además del aviso de atasco | Horarios de flotas y conductores |
 | Alertas | Aviso push de retraso, antelación configurable | Aviso anticipado, «ya se ha despejado», Live Activity | SMS, llamadas |
-| Ajustes | Interruptor global y por viaje, antelación, proveedor de tráfico, horas de silencio | Sugerencia para ajustar el rango | Reglas programables |
+| Ajustes | Interruptor global y por viaje, antelación, proveedor de tráfico, «silenciar por hoy» | Sugerencia para ajustar el rango | Reglas programables |
 | Cuenta | Google o email; borrar la cuenta desde la app | Plan de pago | Panel para empresas |
 | Transporte | Coche | Moto | Transporte público, bici |
 
@@ -47,7 +47,7 @@ Con un máximo de 35 min y una previsión de 43, el usuario recibe «8 min más 
 | Rango usual | Lo escribe el usuario | Por viaje |
 | Avisos | Activados | General y por viaje |
 | Proveedor | TomTom | General |
-| Horas de silencio | Ninguna | General |
+| Silenciar por hoy | — | En el aviso (todos los viajes) y en cada viaje |
 
 Un rango mal estimado produce avisos inútiles. Si el usuario marca varios como «no me ha servido», la app le propondrá subir el máximo.
 
@@ -69,7 +69,7 @@ Tres reglas evitan los fallos típicos:
 
 | Entidad | Datos principales |
 | --- | --- |
-| Usuario | Cuenta, idioma, plan, proveedor, antelación general, interruptor global de avisos, horas de silencio |
+| Usuario | Cuenta, idioma, proveedor, antelación general, interruptor global de avisos |
 | Dispositivo | Token push, plataforma, última actividad |
 | Viaje | Cuenta, nombre, origen, destino, paradas, rango mínimo y máximo, avisos activos, antelación, zona horaria |
 | Horario | Viaje, día de la semana o fecha concreta, hora local de salida de ese día (la zona horaria va en el viaje) |
@@ -142,7 +142,7 @@ La mejor versión de esta app casi no se abre: se configura en un minuto y habla
 | Crear viaje | Tres pasos: dónde, cuándo y cuánto sueles tardar; la antelación ya viene puesta en 5 min |
 | Detalle del viaje | Duración prevista frente a tu rango, antelación, interruptor de avisos |
 | Alertas | Historial de avisos y botón «¿Te ha servido?» |
-| Ajustes | Interruptor global, antelación, proveedor de tráfico, horas de silencio, cuenta y privacidad |
+| Ajustes | Interruptor global, antelación, proveedor de tráfico, cuenta y privacidad |
 
 El texto del aviso debe bastar por sí solo:
 
@@ -151,7 +151,7 @@ Sales en 5 min. Puedes esperar o mirar otra ruta.
 
 - **Estado con texto e icono, no solo color:** «Normal», «Más lento» y «Retraso».
 - **Cifras concretas:** «8 min más», nunca «posible atasco».
-- **Acciones en el propio aviso:** abrir la ruta en Google Maps o Waze, y silenciar por hoy.
+- **Acciones en el propio aviso:** abrir la ruta en Google Maps o Waze, y silenciar por hoy, que calla el resto de avisos del día. No hay horas de silencio: callarían el aviso de un viaje que el usuario programó a propósito.
 - **Uso antes de conducir:** texto grande, modo oscuro y ninguna interacción pensada para el volante.
 - **Componentes nativos de cada plataforma**, con letra escalable y lector de pantalla desde la primera versión.
 
