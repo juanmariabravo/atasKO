@@ -159,6 +159,8 @@ select is(
   '2026-12-19'::date, 'si la función la descarta por llegar tarde, también se programa la siguiente');
 
 -- Vigilancia: una comprobación que debería haberse hecho hace rato indica que el planificador no funciona.
+-- Solo cuentan las de esta prueba, sea cual sea el estado de la base de datos (se deshace al final).
+delete from public.comprobaciones where viaje_id::text not like 'c0000000-%';
 insert into public.comprobaciones (viaje_id, fecha, salida_en, comprobar_en)
   values ('c0000000-0000-0000-0000-000000000003', '2030-01-01', now() + interval '1 hour', now() - interval '10 minutes');
 select is((public.estado_planificador() ->> 'atrasadas')::int, 1, 'el estado del planificador cuenta las comprobaciones atrasadas');

@@ -4,6 +4,8 @@ create extension if not exists pgtap with schema extensions;
 select plan(14);
 
 -- Topes pequeños para la prueba: 5 al día y 8 al mes. El 80 % es la 4.ª del día y la 7.ª del mes.
+-- Empieza sin consumo previo, sea cual sea el estado de la base de datos (se deshace al final).
+delete from public.consumo;
 update public.limites set diario = 5, mensual = 8 where proveedor = 'tomtom';
 create temp table r (n int, permitida boolean, alarma text);
 create function pg_temp.reservar(n int, momento timestamptz) returns void language sql as $$
