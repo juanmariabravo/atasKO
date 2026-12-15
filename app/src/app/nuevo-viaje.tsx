@@ -1,6 +1,7 @@
 // Crear viaje en tres pasos: dónde, cuándo (una hora por día) y cuánto sueles tardar.
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { hoyEnEspaña } from "@/lib/formato";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
@@ -10,6 +11,7 @@ import { comprobarUsuario } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { tamaños, useColores } from "@/lib/tema";
 import {
+  aBorrador,
   aParametros,
   borradorVacio,
   DIAS,
@@ -22,23 +24,35 @@ import {
 
 const PASOS = ["Dónde", "Cuándo", "Cuánto tardas"] as const;
 
-const hoyLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 export default function NuevoViaje() {
   const c = useColores();
+  // Con id se edita un viaje existente; sin él, se crea uno nuevo.
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const [paso, setPaso] = useState(0);
   const [b, setB] = useState<Borrador>(borradorVacio);
   const [errores, setErrores] = useState<Errores>({});
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
 
+  const [cargando, setCargando] = useState(!!id);
   const cambiar = (cambios: Partial<Borrador>) => setB((actual) => ({ ...actual, ...cambios }));
 
+  useEffect(() => {
+    if (!id) return;
+    supabase
+      .from("viajes")
+      .select("nombre, origen, origen_lat, origen_lon, destino, destino_lat, destino_lon, minimo, maximo, horarios(dia, fecha, hora)")
+      .eq("id", id)
+      .single()
+      .then(({ data, error }) => {
+        if (error || !data) setErrorGuardar("No se ha podido cargar el viaje. Comprueba tu conexión.");
+        else setB(aBorrador(data, data.horarios));
+        setCargando(false);
+      });
+  }, [id]);
+
   async function siguiente() {
-    const e = paso === 0 ? validarDonde(b) : paso === 1 ? validarCuando(b, hoyLocal()) : validarCuanto(b);
+    const e = paso === 0 ? validarDonde(b) : paso === 1 ? validarCuando(b, hoyEnEspaña()) : validarCuanto(b);
     setErrores(e);
     if (Object.keys(e).length) return;
     if (paso < PASOS.length - 1) {
@@ -47,7 +61,7 @@ export default function NuevoViaje() {
     }
     setGuardando(true);
     setErrorGuardar(null);
-    const { error } = await supabase.rpc("guardar_viaje", aParametros(b));
+    const { error } = await supabase.rpc("guardar_viaje", { ...aParametros(b), ...(id ? { p_id: id } : {}) });
     setGuardando(false);
     if (!error) {
       router.back();
@@ -67,6 +81,7 @@ export default function NuevoViaje() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: c.fondo }}>
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: id ? "Editar viaje" : "Nuevo viaje" }} />
         <Text accessibilityRole="header" style={[estilos.paso, { color: c.textoSuave }]}>
           Paso {paso + 1} de {PASOS.length}: {PASOS[paso]}
         </Text>
@@ -200,7 +215,12 @@ export default function NuevoViaje() {
         ) : null}
 
         <View style={estilos.botones}>
-          <Boton texto={paso < PASOS.length - 1 ? "Siguiente" : "Guardar viaje"} onPress={siguiente} cargando={guardando} />
+          <Boton
+            texto={paso < PASOS.length - 1 ? "Siguiente" : "Guardar viaje"}
+            onPress={siguiente}
+            cargando={guardando}
+            desactivado={cargando}
+          />
           {paso > 0 ? (
             <Boton
               texto="Atrás"

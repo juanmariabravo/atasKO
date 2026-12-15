@@ -97,3 +97,58 @@ export function aParametros(b: Borrador) {
     p_horarios: horarios,
   };
 }
+
+/** Lo que la app lee de un viaje guardado. */
+export type ViajeGuardado = {
+  nombre: string;
+  origen: string;
+  origen_lat: number | null;
+  origen_lon: number | null;
+  destino: string;
+  destino_lat: number | null;
+  destino_lon: number | null;
+  minimo: number;
+  maximo: number;
+};
+export type HorarioGuardado = { dia: number | null; fecha: string | null; hora: string };
+
+const lugar = (texto: string, lat: number | null, lon: number | null): Direccion | null =>
+  lat !== null && lon !== null ? { texto, lat, lon } : null;
+
+/** Convierte un viaje guardado en el borrador que se edita. La hora llega como "HH:MM:SS". */
+export function aBorrador(v: ViajeGuardado, horarios: HorarioGuardado[]): Borrador {
+  const fecha = horarios.find((h) => h.fecha !== null);
+  const base: Borrador = {
+    ...borradorVacio(),
+    nombre: v.nombre,
+    // Sin coordenadas (direcciones antiguas), el usuario vuelve a elegirla de las sugerencias.
+    origen: lugar(v.origen, v.origen_lat, v.origen_lon),
+    destino: lugar(v.destino, v.destino_lat, v.destino_lon),
+    minimo: String(v.minimo),
+    maximo: String(v.maximo),
+  };
+  if (fecha) return { ...base, modo: "puntual", fecha: fecha.fecha, horaPuntual: fecha.hora.slice(0, 5) };
+  const dias: Borrador["dias"] = {};
+  for (const h of [...horarios].sort((a, b) => a.dia! - b.dia!)) if (h.dia !== null) dias[h.dia] = h.hora.slice(0, 5);
+  return { ...base, modo: "semanal", dias };
+}
+
+/** «De lunes a viernes a las 08:00», «Lunes a las 08:00 · Viernes a las 07:00» o «Viernes 15 de enero a las 10:30». */
+export function resumenHorario(b: Borrador): string {
+  if (b.modo === "puntual") {
+    if (!b.fecha) return "Sin fecha";
+    const texto = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
+      .format(new Date(`${b.fecha}T12:00:00Z`))
+      .replace(",", "");
+    return `${texto.charAt(0).toUpperCase()}${texto.slice(1)} a las ${b.horaPuntual}`;
+  }
+  const dias = Object.keys(b.dias).map(Number).sort((a, c) => a - c);
+  if (!dias.length) return "Sin días";
+  const horas = new Set(dias.map((d) => b.dias[d]));
+  const seguidos = dias.every((d, i) => i === 0 || d === dias[i - 1] + 1);
+  const nombre = (d: number) => DIAS[d - 1].largo;
+  if (horas.size === 1 && seguidos && dias.length >= 3) {
+    return `De ${nombre(dias[0]).toLowerCase()} a ${nombre(dias.at(-1)!).toLowerCase()} a las ${b.dias[dias[0]]}`;
+  }
+  return dias.map((d) => `${nombre(d)} a las ${b.dias[d]}`).join(" · ");
+}

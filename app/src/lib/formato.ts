@@ -21,3 +21,6 @@ export function cuandoSale(salidaIso: string, ahora = new Date()): string {
     .replace(",", "");
   return `${texto.charAt(0).toUpperCase()}${texto.slice(1)} a las ${hora(salida)}`;
 }
+
+/** Fecha de hoy en España, "AAAA-MM-DD". */
+export const hoyEnEspaña = (ahora = new Date()) => fechaLocal(ahora);

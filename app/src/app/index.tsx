@@ -114,6 +114,8 @@ function TarjetaViaje({ viaje, destacada }: { viaje: Viaje; destacada: boolean }
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${viaje.nombre}. ${estado}`}
+      accessibilityHint="Abre el detalle del viaje"
+      onPress={() => router.push({ pathname: "/viaje/[id]", params: { id: viaje.id } })}
       style={[estilos.tarjeta, { backgroundColor: c.superficie, borderColor: c.borde }]}
     >
       <Text style={[destacada ? estilos.titulo : estilos.subtitulo, { color: c.texto }]}>{viaje.nombre}</Text>
