@@ -6,6 +6,7 @@ import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
 import { CampoDireccion } from "@/componentes/CampoDireccion";
 import { SelectorHora } from "@/componentes/SelectorHora";
+import { comprobarUsuario } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { tamaños, useColores } from "@/lib/tema";
 import {
@@ -48,8 +49,19 @@ export default function NuevoViaje() {
     setErrorGuardar(null);
     const { error } = await supabase.rpc("guardar_viaje", aParametros(b));
     setGuardando(false);
-    if (error) setErrorGuardar("No se ha podido guardar el viaje. Comprueba tu conexión y vuelve a intentarlo.");
-    else router.back();
+    if (!error) {
+      router.back();
+      return;
+    }
+    if (/network request failed|fetch/i.test(error.message)) {
+      setErrorGuardar("No hay conexión. Comprueba tu conexión y vuelve a intentarlo.");
+    } else if (error.code === "P0002") {
+      // La cuenta ya no existe: se cierra la sesión y la app vuelve a la pantalla de entrada.
+      await comprobarUsuario();
+      setErrorGuardar("Tu sesión ha caducado. Vuelve a entrar.");
+    } else {
+      setErrorGuardar("No se ha podido guardar el viaje. Inténtalo de nuevo en unos minutos.");
+    }
   }
 
   return (
