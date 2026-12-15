@@ -217,7 +217,7 @@ El mayor riesgo es comercial: Google Maps y Waze ya informan del tráfico gratis
 | Demasiados avisos y el usuario los desactiva | Un aviso por viaje y día, valoración de cada alerta y sugerencia de subir el máximo |
 | El push no llega o llega tarde | Prioridad alta, registro de envíos y estado visible en la app; la entrega nunca está garantizada |
 | El coste de consultas supera los ingresos | Límites en el plan gratuito, topes de gasto y proveedor intercambiable |
-| Casa, trabajo y horarios son datos personales delicados | Datos en la UE, cifrado, retención corta, borrado desde la app y valoración de una evaluación de impacto (RGPD) |
+| Casa, trabajo y horarios son datos personales delicados | Datos en la UE, cifrado, retención corta (comprobaciones y alertas: 90 días), borrado desde la app y valoración de una evaluación de impacto (RGPD) |
 | Las condiciones del proveedor limitan el uso | Revisión legal antes de la fase 3, incluidas las condiciones de Google para el Espacio Económico Europeo |
 
 Pendiente de decidir:
