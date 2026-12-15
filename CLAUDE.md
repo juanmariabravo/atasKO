@@ -25,6 +25,6 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 ## Trabajo
 
 - TypeScript en todo el proyecto. El código de `_shared/` debe funcionar en Node y en Deno: sin `enum`, `namespace` ni dependencias, imports con extensión `.ts`.
-- Pruebas: `npm test` desde la raíz (`node --test`). Supabase local: `npx supabase start` con Docker Desktop abierto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
+- Pruebas: `npm test` (TypeScript, `node --test`) y `npm run test:db` (base de datos, pgTAP en `supabase/tests/database/`). Tras cambiar migraciones: `npx supabase db reset`. Supabase local: `npx supabase start` con Docker Desktop abierto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
 - Textos de la app y del código en español.
 - Nunca leer, mostrar ni subir claves (`.env`).
