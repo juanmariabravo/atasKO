@@ -1,7 +1,8 @@
 // Inicio: el próximo viaje en grande y debajo el resto.
-import { Link, Stack, useFocusEffect } from "expo-router";
+import { Link, router, Stack, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Boton } from "@/componentes/Boton";
 import { cuandoSale } from "@/lib/formato";
 import { supabase } from "@/lib/supabase";
 import { tamaños, useColores } from "@/lib/tema";
@@ -95,6 +96,9 @@ export default function Inicio() {
         }
         renderItem={({ item, index }) => <TarjetaViaje viaje={item} destacada={index === 0} />}
       />
+      <View style={estilos.pie}>
+        <Boton texto="Añadir viaje" onPress={() => router.push("/nuevo-viaje")} />
+      </View>
     </View>
   );
 }
@@ -131,4 +135,5 @@ const estilos = StyleSheet.create({
   vacio: { flex: 1, justifyContent: "center", gap: 12, paddingHorizontal: 8 },
   aviso: { fontSize: tamaños.pequeño, padding: tamaños.espacio },
   enlace: { fontSize: tamaños.cuerpo, fontWeight: "600" },
+  pie: { padding: tamaños.espacio, paddingBottom: tamaños.espacio * 2 },
 });

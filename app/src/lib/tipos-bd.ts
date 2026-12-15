@@ -214,6 +214,9 @@ isOneToOne: false
 "estado_planificador":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"guardar_viaje":
+{ Args: { "p_destino": string,"p_destino_encontrado"?: string,"p_destino_lat"?: number,"p_destino_lon"?: number,"p_horarios": Json,"p_id"?: string,"p_maximo": number,"p_minimo": number,"p_nombre": string,"p_origen": string,"p_origen_encontrado"?: string,"p_origen_lat"?: number,"p_origen_lon"?: number }; Returns: string
+                           },
 "lanzar_comprobaciones":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

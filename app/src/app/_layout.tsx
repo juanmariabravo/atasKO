@@ -30,6 +30,7 @@ function Navegacion() {
         <Stack.Protected guard={!!sesion}>
           <Stack.Screen name="index" options={{ title: "Mis viajes" }} />
           <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
+          <Stack.Screen name="nuevo-viaje" options={{ title: "Nuevo viaje" }} />
         </Stack.Protected>
         <Stack.Protected guard={!sesion}>
           <Stack.Screen name="entrar" options={{ headerShown: false }} />
