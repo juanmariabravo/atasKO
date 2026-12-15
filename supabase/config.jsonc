@@ -449,6 +449,13 @@
     }
   },
 
+  // La función «comprobar» no exige sesión de usuario: la protege el secreto del cron (CRON_SECRETO).
+  "functions": {
+    "comprobar": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

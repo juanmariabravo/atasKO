@@ -134,7 +134,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   viaje uuid;
 begin
-  if p_estado not in ('normal', 'aviso', 'sin_datos') then
+  if p_estado not in ('normal', 'aviso', 'sin_datos', 'descartada') then
     raise exception 'Estado final no válido: %', p_estado;
   end if;
   update public.comprobaciones

@@ -1,7 +1,7 @@
 -- Cálculo de salidas, programación de comprobaciones y planificador.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- Usuarios de prueba: al crearlos, cada uno recibe perfil y cuenta personal.
 insert into auth.users (id, email, aud, role, instance_id) values
@@ -140,6 +140,14 @@ select is(
 select is(
   (select fecha from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000002' and estado = 'pendiente'),
   '2026-12-18'::date, 'y se programa la siguiente para no romper la cadena');
+
+select public.reclamar_comprobaciones(50, '2026-12-18 06:56Z');
+select public.terminar_comprobacion(
+  (select id from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000002' and fecha = '2026-12-18'),
+  'descartada', 'la salida ya había pasado', '2026-12-18 07:00:30Z');
+select is(
+  (select fecha from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000002' and estado = 'pendiente'),
+  '2026-12-19'::date, 'si la función la descarta por llegar tarde, también se programa la siguiente');
 
 select * from finish();
 rollback;

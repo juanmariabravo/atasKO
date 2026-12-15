@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { procesar, procesarTodas, type Dependencias, type Reclamada } from "./motor.ts";
+import type { Proveedor } from "./proveedores.ts";
+
+const ahora = new Date("2026-12-16T06:55:00Z");
+const reclamada = (cambios: Partial<Reclamada> = {}): Reclamada => ({
+  id: 1, viaje_id: "v1", fecha: "2026-12-16", salida_en: "2026-12-16T07:00:00+00:00", intentos: 1,
+  nombre: "Trabajo", origen: "A", destino: "B", paradas: [], maximo: 35,
+  proveedor: "tomtom", usuario_id: "u1", ...cambios,
+});
+
+/** Dependencias falsas que anotan lo que se les pide. */
+function falsas(minutos: number | Error, opciones: { tokens?: string[]; alertaNueva?: boolean; pushFalla?: boolean } = {}) {
+  const registro = {
+    consultas: [] as { proveedor: string; salida: Date }[],
+    push: [] as { to: string; title: string; body: string }[],
+    alertas: [] as number[],
+    terminadas: [] as { id: number; estado: string; error?: string }[],
+  };
+  const proveedor = (nombre: string): Proveedor => ({
+    nombre,
+    async minutosPrevistos({ salida }) {
+      registro.consultas.push({ proveedor: nombre, salida });
+      if (minutos instanceof Error) throw minutos;
+      return minutos;
+    },
+  });
+  const deps: Dependencias = {
+    proveedor,
+    async tokensDe() { return opciones.tokens ?? ["ExponentPushToken[movil]"]; },
+    async registrarAlerta(id) { registro.alertas.push(id); return opciones.alertaNueva ?? true; },
+    async enviarPush(mensajes) {
+      registro.push.push(...mensajes);
+      return mensajes.map(() => (opciones.pushFalla ? { ok: false, error: "DeviceNotRegistered" } : { ok: true }));
+    },
+    async terminar(id, estado, error) { registro.terminadas.push({ id, estado, error }); },
+    ahora: () => ahora,
+  };
+  return { deps, registro };
+}
+
+test("sin atasco: no avisa y cierra como normal", async () => {
+  const { deps, registro } = falsas(35);
+  assert.equal(await procesar(reclamada(), deps), "normal");
+  assert.equal(registro.push.length, 0);
+  assert.deepEqual(registro.terminadas, [{ id: 1, estado: "normal", error: undefined }]);
+});
+
+test("consulta al proveedor del usuario con la hora de salida", async () => {
+  const { deps, registro } = falsas(30);
+  await procesar(reclamada({ proveedor: "google" }), deps);
+  assert.deepEqual(registro.consultas, [{ proveedor: "google", salida: new Date("2026-12-16T07:00:00Z") }]);
+});
+
+test("con atasco: registra la alerta, envía el push con cifras concretas y cierra como aviso", async () => {
+  const { deps, registro } = falsas(43, { tokens: ["ExponentPushToken[a]", "ExponentPushToken[b]"] });
+  assert.equal(await procesar(reclamada(), deps), "aviso");
+  assert.deepEqual(registro.alertas, [1]);
+  assert.equal(registro.push.length, 2);
+  assert.equal(registro.push[0].title, "Trabajo: 43 min, 8 más que tu máximo");
+  assert.match(registro.push[0].body, /^Sales en 5 min/);
+  assert.deepEqual(registro.terminadas, [{ id: 1, estado: "aviso", error: undefined }]);
+});
+
+test("con Google, el aviso cita la fuente", async () => {
+  const { deps, registro } = falsas(43);
+  await procesar(reclamada({ proveedor: "google" }), deps);
+  assert.match(registro.push[0].body, /Google Maps/);
+});
+
+test("si la alerta ya estaba registrada no se repite el push", async () => {
+  const { deps, registro } = falsas(43, { alertaNueva: false });
+  assert.equal(await procesar(reclamada(), deps), "aviso");
+  assert.equal(registro.push.length, 0);
+});
+
+test("si el proveedor falla: sin datos, nunca normal", async () => {
+  const { deps, registro } = falsas(new Error("TomTom: error HTTP 503"));
+  assert.equal(await procesar(reclamada(), deps), "sin_datos");
+  assert.deepEqual(registro.terminadas, [{ id: 1, estado: "sin_datos", error: "TomTom: error HTTP 503" }]);
+});
+
+test("si la salida ya ha pasado no consulta ni avisa", async () => {
+  const { deps, registro } = falsas(43);
+  assert.equal(await procesar(reclamada({ salida_en: "2026-12-16T06:54:00Z" }), deps), "descartada");
+  assert.equal(registro.consultas.length, 0);
+  assert.equal(registro.push.length, 0);
+});
+
+test("sin móviles registrados: cierra como aviso y lo anota", async () => {
+  const { deps, registro } = falsas(43, { tokens: [] });
+  assert.equal(await procesar(reclamada(), deps), "aviso");
+  assert.equal(registro.alertas.length, 0);
+  assert.match(registro.terminadas[0].error ?? "", /sin dispositivos/);
+});
+
+test("si el push falla, se anota el error", async () => {
+  const { deps, registro } = falsas(43, { pushFalla: true });
+  assert.equal(await procesar(reclamada(), deps), "aviso");
+  assert.match(registro.terminadas[0].error ?? "", /DeviceNotRegistered/);
+});
+
+test("un error inesperado en una comprobación no frena a las demás", async () => {
+  const { deps, registro } = falsas(30);
+  const terminar = deps.terminar;
+  deps.terminar = async (id, estado, error) => {
+    if (id === 2) throw new Error("base de datos caída");
+    return terminar(id, estado, error);
+  };
+  const resultados = await procesarTodas([reclamada({ id: 1 }), reclamada({ id: 2 }), reclamada({ id: 3 })], deps);
+  assert.deepEqual(resultados, ["normal", "error", "normal"]);
+  assert.deepEqual(registro.terminadas.map((t) => t.id), [1, 3]);
+});
+
+test("no hace más consultas a la vez que el límite", async () => {
+  let enCurso = 0;
+  let maximo = 0;
+  const { deps } = falsas(30);
+  deps.proveedor = (nombre) => ({
+    nombre,
+    async minutosPrevistos() {
+      maximo = Math.max(maximo, ++enCurso);
+      await new Promise((r) => setTimeout(r, 5));
+      enCurso--;
+      return 30;
+    },
+  });
+  await procesarTodas(Array.from({ length: 12 }, (_, i) => reclamada({ id: i })), deps, 3);
+  assert.equal(maximo, 3);
+});

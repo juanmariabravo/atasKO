@@ -9,6 +9,7 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 | `validacion-trafico/` | Fase 1: script de Node que consulta TomTom y Google. Tiene su propio `CLAUDE.md` |
 | `supabase/functions/_shared/` | Código común sin dependencias: proveedores de tráfico, horarios, regla de alerta. Lo importan las Edge Functions (Deno) y el script de validación (Node) |
 | `supabase/` | Configuración local (`config.jsonc`), migraciones y Edge Functions |
+| `supabase/functions/comprobar/` | Edge Function que llama el cron cada minuto (`lanzar_comprobaciones`). Protegida con `CRON_SECRETO`, no con sesión de usuario |
 | `app/` | App con Expo y React Native (pendiente, fase 4) |
 
 ## Decisiones
@@ -28,4 +29,6 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 - TypeScript en todo el proyecto. El código de `_shared/` debe funcionar en Node y en Deno: sin `enum`, `namespace` ni dependencias, imports con extensión `.ts`.
 - Pruebas: `npm test` (TypeScript, `node --test`) y `npm run test:db` (base de datos, pgTAP en `supabase/tests/database/`). Tras cambiar migraciones: `npx supabase db reset`. Supabase local: `npx supabase start` con Docker Desktop abierto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
 - Textos de la app y del código en español.
+- La lógica del motor va en `_shared/motor.ts` con dependencias inyectadas, probada con `node --test`. `comprobar/index.ts` solo une piezas.
+- Variables de las funciones en local: `supabase/functions/.env` (copia de `env.ejemplo`). Secretos del cron en Vault (`supabase/seed.sql` en local).
 - Nunca leer, mostrar ni subir claves (`.env`).
