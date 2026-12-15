@@ -1,7 +1,8 @@
 // Acceso a la base de datos a través de la API REST de Supabase (PostgREST), sin dependencias.
 // Usa la clave de servicio: solo se ejecuta en el servidor.
 
-import type { EstadoFinal, Reclamada } from "../_shared/motor.ts";
+import type { EstadoFinal, Reclamada } from "./motor.ts";
+import type { EstadoPlanificador } from "./salud.ts";
 
 export function crearBd(url: string, clave: string) {
   async function pedir(ruta: string, opciones: RequestInit = {}): Promise<any> {
@@ -45,6 +46,19 @@ export function crearBd(url: string, clave: string) {
         method: "POST",
         body: JSON.stringify({ p_id: id, p_estado: estado, p_error: error ?? null }),
       });
+    },
+
+    async reservarPeticion(proveedor: string): Promise<{ permitida: boolean; alarma: string | null }> {
+      const [fila] = await pedir("rpc/reservar_peticion", { method: "POST", body: JSON.stringify({ p_proveedor: proveedor }) });
+      return fila;
+    },
+
+    async olvidarDispositivo(token: string): Promise<void> {
+      await pedir(`dispositivos?token_push=eq.${encodeURIComponent(token)}`, { method: "DELETE" });
+    },
+
+    estadoPlanificador(): Promise<EstadoPlanificador> {
+      return pedir("rpc/estado_planificador", { method: "POST", body: "{}" });
     },
   };
 }

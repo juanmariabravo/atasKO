@@ -9,7 +9,8 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 | `validacion-trafico/` | Fase 1: script de Node que consulta TomTom y Google. Tiene su propio `CLAUDE.md` |
 | `supabase/functions/_shared/` | Código común sin dependencias: proveedores de tráfico, horarios, regla de alerta. Lo importan las Edge Functions (Deno) y el script de validación (Node) |
 | `supabase/` | Configuración local (`config.jsonc`), migraciones y Edge Functions |
-| `supabase/functions/comprobar/` | Edge Function que llama el cron cada minuto (`lanzar_comprobaciones`). Protegida con `CRON_SECRETO`, no con sesión de usuario |
+| `supabase/functions/comprobar/` | Edge Function que llama el cron cada 15 s si algo vence (`lanzar_comprobaciones`). Protegida con `CRON_SECRETO`, no con sesión de usuario |
+| `supabase/functions/salud/` | Estado del planificador. La consulta cada hora `.github/workflows/vigilancia.yml`; si falla, GitHub manda un correo |
 | `app/` | App con Expo y React Native (pendiente, fase 4) |
 
 ## Decisiones
@@ -24,6 +25,7 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 - Proveedor intercambiable con el contrato `Proveedor` (origen, destino, salida → minutos). TomTom solo con Orbis Maps.
 - No guardar los minutos que devuelve Google. Si un proveedor falla: «sin datos», nunca «normal».
 - Coste cero: no añadir servicios de pago ni dependencias sin consultarlo.
+- Topes de peticiones por proveedor (diario y mensual) en la tabla `limites`; cada consulta pasa por `reservar_peticion`. Alarmas del servidor por ntfy (`ALARMA_NTFY_TEMA`).
 
 ## Trabajo
 

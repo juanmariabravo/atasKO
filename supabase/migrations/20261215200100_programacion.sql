@@ -38,6 +38,15 @@ language sql stable security definer set search_path = '' as $$
   limit 1;
 $$;
 
+/**
+ * Reparto del pico: casi todos salen a horas en punto. Cada viaje adelanta su comprobación
+ * entre 0 y 59 segundos, siempre los mismos, para que no coincidan todas en el mismo instante.
+ */
+create function public.desfase(p_viaje_id uuid) returns interval
+language sql immutable set search_path = '' as $$
+  select make_interval(secs => ((hashtext(p_viaje_id::text) % 60) + 60) % 60);
+$$;
+
 /** Sustituye la comprobación pendiente del viaje por la de su próxima salida, si debe tenerla. */
 create function public.programar_viaje(p_viaje_id uuid, p_desde timestamptz default now())
 returns void
@@ -72,7 +81,10 @@ begin
     proxima.fecha,
     proxima.salida_en,
     -- Si ya pasó la hora de comprobar pero no la de salir, se comprueba en el acto.
-    greatest(proxima.salida_en - make_interval(mins => coalesce(v.antelacion, antelacion_general, 5)), p_desde)
+    greatest(
+      proxima.salida_en - make_interval(mins => coalesce(v.antelacion, antelacion_general, 5)) - public.desfase(p_viaje_id),
+      p_desde
+    )
   );
 end;
 $$;
@@ -210,6 +222,7 @@ create trigger despues_de_cambiar_perfil
 -- Solo el servidor (service_role) programa y reclama comprobaciones.
 revoke execute on function
   public.proxima_salida(uuid, timestamptz),
+  public.desfase(uuid),
   public.programar_viaje(uuid, timestamptz),
   public.reclamar_comprobaciones(int, timestamptz),
   public.terminar_comprobacion(bigint, text, text, timestamptz),

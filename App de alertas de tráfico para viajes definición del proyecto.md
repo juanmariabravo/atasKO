@@ -110,7 +110,7 @@ El proveedor se elige en dos niveles: un valor general que se cambia en el servi
 
 El MVP no incrusta mapas. Así evita mezclar datos de un proveedor con el mapa de otro; el aviso abre la ruta en Google Maps o Waze.
 
-Para no pagar por sorpresa, el servidor corta al llegar a un tope diario: 160 peticiones con Google y 640 con TomTom. Las búsquedas de direcciones tienen su propia cuota.
+Para no pagar por sorpresa, el servidor corta al llegar a un tope diario y a uno mensual, con alarma al 80 %: 160 al día y 4.800 al mes con Google; 300 al día y 6.500 al mes con TomTom. El de TomTom es prudente porque cada consulta puede gastar hasta 3 peticiones (2 búsquedas de dirección y la ruta) mientras no se guarden las coordenadas. Los topes se cambian en el servidor sin publicar una versión nueva.
 
 Coste mensual con Google al crecer, una comprobación por viaje:
 
@@ -202,7 +202,7 @@ El reto no es el número de usuarios, sino el **pico**: casi todos salen a horas
 | 1.000 a 10.000 | Cola de trabajo y más funciones en paralelo | Los ingresos deben cubrir el tráfico; alarmas de coste |
 | Más de 10.000 | `obtenerDatosRuta` en un servicio propio | Contrato por volumen con el proveedor |
 
-- **Repartir el pico:** adelantar cada comprobación entre 0 y 60 segundos de forma aleatoria.
+- **Repartir el pico:** cada viaje adelanta su comprobación entre 0 y 59 segundos, siempre los mismos, y el planificador se ejecuta cada 15 segundos para que ese reparto sea efectivo.
 - **Gastar menos:** no consultar viajes en pausa, festivos ni usuarios inactivos durante 30 días, avisándoles antes.
 - **Cortar a tiempo:** tope diario de gasto por usuario y global, con alarma al 80 %.
 

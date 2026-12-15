@@ -1,0 +1,37 @@
+# Vigilancia del planificador: cada hora pregunta a la función «salud» si las comprobaciones se hacen a tiempo.
+# Si falla, GitHub envía un correo por el workflow fallido. De paso, mantiene activo el proyecto
+# gratuito de Supabase, que se pausa tras una semana sin actividad.
+#
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   URL_FUNCIONES: https://<proyecto>.supabase.co/functions/v1
+#   CRON_SECRETO:  el mismo valor que en las funciones y en Vault
+name: Vigilancia
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Preguntar a la función salud
+        env:
+          URL_FUNCIONES: ${{ secrets.URL_FUNCIONES }}
+          CRON_SECRETO: ${{ secrets.CRON_SECRETO }}
+        run: |
+          if [ -z "$URL_FUNCIONES" ] || [ -z "$CRON_SECRETO" ]; then
+            echo "::notice::Sin desplegar todavía: faltan los secretos URL_FUNCIONES y CRON_SECRETO."
+            exit 0
+          fi
+          codigo=$(curl -sS -o respuesta.json -w '%{http_code}' --max-time 60 \
+            -H "x-cron-secreto: $CRON_SECRETO" "$URL_FUNCIONES/salud" || echo 000)
+          cat respuesta.json 2>/dev/null; echo
+          if [ "$codigo" != "200" ]; then
+            echo "::error::El planificador no está sano (HTTP $codigo)"
+            exit 1
+          fi

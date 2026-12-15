@@ -31,6 +31,12 @@ export type Dependencias = {
   registrarAlerta(comprobacionId: number): Promise<boolean>;
   enviarPush(mensajes: MensajePush[]): Promise<ResultadoPush[]>;
   terminar(id: number, estado: EstadoFinal, error?: string): Promise<void>;
+  /** Cuenta una consulta contra los topes del proveedor. Si no se permite, no se consulta. */
+  reservarPeticion(proveedor: string): Promise<{ permitida: boolean; alarma: string | null }>;
+  /** Avisa al responsable del servicio (topes cerca del límite, fallos). */
+  alarma(texto: string): Promise<void>;
+  /** Borra un móvil que ya no puede recibir avisos (app desinstalada). */
+  olvidarDispositivo(token: string): Promise<void>;
   ahora(): Date;
 };
 
@@ -40,6 +46,16 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
   if (salida.getTime() <= deps.ahora().getTime()) {
     await deps.terminar(c.id, "descartada", "la salida ya había pasado");
     return "descartada";
+  }
+
+  // Topes de peticiones: así la cuota gratuita no se agota por sorpresa.
+  const reserva = await deps.reservarPeticion(c.proveedor);
+  if (reserva.alarma) {
+    await deps.alarma(reserva.alarma).catch((e) => console.error(`Alarma no enviada: ${(e as Error).message}`));
+  }
+  if (!reserva.permitida) {
+    await deps.terminar(c.id, "sin_datos", `tope de peticiones de ${c.proveedor} alcanzado`);
+    return "sin_datos";
   }
 
   let minutos: number;
@@ -76,6 +92,10 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
       data: { comprobacion_id: c.id, viaje_id: c.viaje_id },
     })));
     const fallos = resultados.flatMap((r) => (r.ok ? [] : [r.error]));
+    // Expo avisa cuando la app se ha desinstalado: ese móvil no volverá a recibir nada.
+    for (const [i, r] of resultados.entries()) {
+      if (!r.ok && r.error === "DeviceNotRegistered") await deps.olvidarDispositivo(tokens[i]);
+    }
     if (fallos.length) error = `push fallido en ${fallos.length} de ${tokens.length}: ${[...new Set(fallos)].join(", ")}`;
   }
   await deps.terminar(c.id, "aviso", error);

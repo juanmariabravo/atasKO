@@ -12,12 +12,18 @@ const reclamada = (cambios: Partial<Reclamada> = {}): Reclamada => ({
 });
 
 /** Dependencias falsas que anotan lo que se les pide. */
-function falsas(minutos: number | Error, opciones: { tokens?: string[]; alertaNueva?: boolean; pushFalla?: boolean } = {}) {
+function falsas(minutos: number | Error, opciones: {
+  tokens?: string[]; alertaNueva?: boolean; pushFalla?: boolean;
+  reserva?: { permitida: boolean; alarma: string | null };
+} = {}) {
   const registro = {
     consultas: [] as { proveedor: string; salida: Date }[],
     push: [] as MensajePush[],
     alertas: [] as number[],
     terminadas: [] as { id: number; estado: string; error?: string }[],
+    reservas: [] as string[],
+    alarmas: [] as string[],
+    olvidados: [] as string[],
   };
   const proveedor = (nombre: string): Proveedor => ({
     nombre,
@@ -36,6 +42,12 @@ function falsas(minutos: number | Error, opciones: { tokens?: string[]; alertaNu
       return mensajes.map(() => (opciones.pushFalla ? { ok: false, error: "DeviceNotRegistered" } : { ok: true }));
     },
     async terminar(id, estado, error) { registro.terminadas.push({ id, estado, error }); },
+    async reservarPeticion(proveedor) {
+      registro.reservas.push(proveedor);
+      return opciones.reserva ?? { permitida: true, alarma: null };
+    },
+    async alarma(texto) { registro.alarmas.push(texto); },
+    async olvidarDispositivo(token) { registro.olvidados.push(token); },
     ahora: () => ahora,
   };
   return { deps, registro };
@@ -131,4 +143,50 @@ test("no hace más consultas a la vez que el límite", async () => {
   });
   await procesarTodas(Array.from({ length: 12 }, (_, i) => reclamada({ id: i })), deps, 3);
   assert.equal(maximo, 3);
+});
+
+test("cuenta cada consulta contra el tope del proveedor", async () => {
+  const { deps, registro } = falsas(30);
+  await procesar(reclamada({ proveedor: "google" }), deps);
+  assert.deepEqual(registro.reservas, ["google"]);
+});
+
+test("con el tope alcanzado no consulta: sin datos", async () => {
+  const { deps, registro } = falsas(43, { reserva: { permitida: false, alarma: null } });
+  assert.equal(await procesar(reclamada(), deps), "sin_datos");
+  assert.equal(registro.consultas.length, 0);
+  assert.match(registro.terminadas[0].error ?? "", /tope/);
+});
+
+test("al llegar al 80 % del tope lanza la alarma y sigue consultando", async () => {
+  const { deps, registro } = falsas(30, { reserva: { permitida: true, alarma: "TomTom: 80 % del tope diario" } });
+  assert.equal(await procesar(reclamada(), deps), "normal");
+  assert.deepEqual(registro.alarmas, ["TomTom: 80 % del tope diario"]);
+});
+
+test("si la alarma falla, la comprobación sigue su curso", async () => {
+  const { deps } = falsas(30, { reserva: { permitida: true, alarma: "aviso" } });
+  deps.alarma = async () => { throw new Error("ntfy caído"); };
+  assert.equal(await procesar(reclamada(), deps), "normal");
+});
+
+test("una comprobación descartada no gasta cuota", async () => {
+  const { deps, registro } = falsas(43);
+  await procesar(reclamada({ salida_en: "2026-12-16T06:54:00Z" }), deps);
+  assert.equal(registro.reservas.length, 0);
+});
+
+test("olvida los móviles que Expo da por desinstalados, y solo esos", async () => {
+  const { deps, registro } = falsas(43, { tokens: ["ExponentPushToken[viejo]", "ExponentPushToken[nuevo]"] });
+  deps.enviarPush = async (mensajes) => mensajes.map((m) =>
+    m.to.includes("viejo") ? { ok: false, error: "DeviceNotRegistered" } : { ok: true });
+  await procesar(reclamada(), deps);
+  assert.deepEqual(registro.olvidados, ["ExponentPushToken[viejo]"]);
+});
+
+test("otros fallos del push no borran el móvil", async () => {
+  const { deps, registro } = falsas(43);
+  deps.enviarPush = async (mensajes) => mensajes.map(() => ({ ok: false, error: "MessageRateExceeded" }));
+  await procesar(reclamada(), deps);
+  assert.deepEqual(registro.olvidados, []);
 });

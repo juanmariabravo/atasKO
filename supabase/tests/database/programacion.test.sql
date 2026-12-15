@@ -1,7 +1,7 @@
 -- Cálculo de salidas, programación de comprobaciones y planificador.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 -- Usuarios de prueba: al crearlos, cada uno recibe perfil y cuenta personal.
 insert into auth.users (id, email, aud, role, instance_id) values
@@ -88,16 +88,19 @@ create temp view pendiente as
   select * from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000010' and estado = 'pendiente';
 
 select is((select comprobar_en from pendiente),
-  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '5 minutes',
+  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '5 minutes'
+    - public.desfase('c0000000-0000-0000-0000-000000000010'),
   'al crear un viaje se programa su comprobación 5 minutos antes de salir');
 update public.viajes set antelacion = 30 where id = 'c0000000-0000-0000-0000-000000000010';
 select is((select comprobar_en from pendiente),
-  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '30 minutes',
+  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '30 minutes'
+    - public.desfase('c0000000-0000-0000-0000-000000000010'),
   'al cambiar la antelación del viaje se reprograma');
 update public.viajes set antelacion = null where id = 'c0000000-0000-0000-0000-000000000010';
 update public.perfiles set antelacion = 15 where id = 'a0000000-0000-0000-0000-000000000001';
 select is((select comprobar_en from pendiente),
-  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '15 minutes',
+  ((current_date + 2) + '08:00'::time) at time zone 'Europe/Madrid' - interval '15 minutes'
+    - public.desfase('c0000000-0000-0000-0000-000000000010'),
   'sin antelación propia, el viaje usa la general del usuario');
 update public.viajes set activo = false where id = 'c0000000-0000-0000-0000-000000000010';
 select is_empty('select * from pendiente', 'un viaje en pausa no se comprueba');
@@ -111,6 +114,12 @@ select is((select salida_en from pendiente), ((current_date + 2) + '09:00'::time
   'al cambiar la hora de un día se reprograma');
 delete from public.horarios where viaje_id = 'c0000000-0000-0000-0000-000000000010';
 select is_empty('select * from pendiente', 'un viaje sin horarios no se comprueba');
+
+-- Reparto del pico: cada viaje adelanta su comprobación unos segundos fijos, distintos de otros viajes.
+select ok(public.desfase('c0000000-0000-0000-0000-000000000010') between interval '0 seconds' and interval '59 seconds',
+  'el adelanto de cada viaje está entre 0 y 59 segundos');
+select isnt(public.desfase('c0000000-0000-0000-0000-000000000001'), public.desfase('c0000000-0000-0000-0000-000000000002'),
+  'viajes distintos se reparten en segundos distintos');
 
 -- Planificador: reclamar, terminar y descartar
 update public.viajes set activo = true where id = 'c0000000-0000-0000-0000-000000000002';
@@ -148,6 +157,11 @@ select public.terminar_comprobacion(
 select is(
   (select fecha from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000002' and estado = 'pendiente'),
   '2026-12-19'::date, 'si la función la descarta por llegar tarde, también se programa la siguiente');
+
+-- Vigilancia: una comprobación que debería haberse hecho hace rato indica que el planificador no funciona.
+insert into public.comprobaciones (viaje_id, fecha, salida_en, comprobar_en)
+  values ('c0000000-0000-0000-0000-000000000003', '2030-01-01', now() + interval '1 hour', now() - interval '10 minutes');
+select is((public.estado_planificador() ->> 'atrasadas')::int, 1, 'el estado del planificador cuenta las comprobaciones atrasadas');
 
 select * from finish();
 rollback;

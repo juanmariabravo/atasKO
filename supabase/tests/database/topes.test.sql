@@ -1,0 +1,38 @@
+-- Topes de peticiones por proveedor: diario y mensual, con alarma al 80 % y al alcanzarlos.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(14);
+
+-- Topes pequeños para la prueba: 5 al día y 8 al mes. El 80 % es la 4.ª del día y la 7.ª del mes.
+update public.limites set diario = 5, mensual = 8 where proveedor = 'tomtom';
+create temp table r (n int, permitida boolean, alarma text);
+create function pg_temp.reservar(n int, momento timestamptz) returns void language sql as $$
+  insert into r select n, permitida, alarma from public.reservar_peticion('tomtom', momento);
+$$;
+
+select pg_temp.reservar(n, '2026-12-16 08:00Z') from generate_series(1, 7) n;
+select results_eq('select permitida from r where n <= 3 order by n', $$ values (true), (true), (true) $$,
+  'por debajo del tope se permite consultar');
+select ok((select alarma is null from r where n = 3), 'sin alarma antes del 80 %');
+select matches((select alarma from r where n = 4), '80 %.*diario', 'la petición que alcanza el 80 % del tope diario avisa');
+select ok((select permitida and alarma is null from r where n = 5), 'la última permitida del día no repite la alarma');
+select ok((select not permitida from r where n = 6), 'superado el tope diario, no se consulta');
+select matches((select alarma from r where n = 6), 'diario alcanzado', 'y se avisa una vez');
+select ok((select not permitida and alarma is null from r where n = 7), 'sin repetir la alarma en cada rechazo');
+
+truncate r;
+select pg_temp.reservar(n, '2026-12-17 08:00Z') from generate_series(1, 4) n;
+select ok((select permitida from r where n = 1), 'al día siguiente se vuelve a consultar');
+select matches((select alarma from r where n = 2), '80 %.*mensual', 'la 7.ª del mes alcanza el 80 % del tope mensual');
+select ok((select permitida from r where n = 3), 'la 8.ª del mes todavía se permite');
+select ok((select not permitida from r where n = 4), 'superado el tope mensual, no se consulta');
+select matches((select alarma from r where n = 4), 'mensual alcanzado', 'y se avisa');
+
+truncate r;
+select pg_temp.reservar(1, '2027-01-01 08:00Z');
+select ok((select permitida from r), 'el mes siguiente empieza de cero');
+select is((select count(*)::int from public.reservar_peticion('google', '2026-12-16 08:00Z') where permitida), 1,
+  'cada proveedor tiene su propio tope');
+
+select * from finish();
+rollback;

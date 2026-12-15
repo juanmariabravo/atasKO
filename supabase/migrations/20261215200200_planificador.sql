@@ -1,4 +1,5 @@
--- Planificador: cada minuto, si hay comprobaciones que vencen, llama a la Edge Function «comprobar».
+-- Planificador: cada 15 segundos, si hay comprobaciones que vencen, llama a la Edge Function «comprobar».
+-- Cada 15 segundos y no cada minuto para que el desfase de cada viaje (0 a 59 s) reparta de verdad el pico.
 -- La dirección de las funciones y el secreto se guardan en Vault, distintos en local y en la nube:
 --   select vault.create_secret('https://<proyecto>.supabase.co/functions/v1', 'url_funciones');
 --   select vault.create_secret('<secreto largo>', 'cron_secreto');
@@ -39,4 +40,25 @@ $$;
 
 revoke execute on function public.lanzar_comprobaciones() from public, anon, authenticated;
 
-select cron.schedule('comprobar-viajes', '* * * * *', 'select public.lanzar_comprobaciones()');
+select cron.schedule('comprobar-viajes', '15 seconds', 'select public.lanzar_comprobaciones()');
+
+-- El historial de ejecuciones del cron crece unas 6.000 filas al día: se guardan 3 días.
+select cron.schedule('limpiar-historial-cron', '0 3 * * *',
+  $$delete from cron.job_run_details where end_time < now() - interval '3 days'$$);
+
+/** Para la vigilancia externa: si hay comprobaciones atrasadas o el cron no se ejecuta, algo falla. */
+create function public.estado_planificador() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'atrasadas', (
+      select count(*) from public.comprobaciones c
+      where c.estado = 'pendiente' and c.comprobar_en < now() - interval '3 minutes'
+    ),
+    'cron_activo', coalesce((select j.active from cron.job j where j.jobname = 'comprobar-viajes'), false),
+    'ultima_ejecucion', (
+      select max(d.end_time) from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+      where j.jobname = 'comprobar-viajes' and d.status = 'succeeded'
+    )
+  );
+$$;
+revoke execute on function public.estado_planificador() from public, anon, authenticated;

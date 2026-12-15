@@ -1,10 +1,11 @@
-// Edge Function «comprobar»: la llama el cron de la base de datos cada minuto.
+// Edge Function «comprobar»: la llama el cron de la base de datos cada 15 segundos, si hay algo que vence.
 // Reclama las comprobaciones que vencen, consulta el tráfico y avisa si se supera el máximo.
 
 import { procesarTodas, type Dependencias } from "../_shared/motor.ts";
 import { crearGoogle, crearTomTom, type Proveedor } from "../_shared/proveedores.ts";
 import { crearExpoPush } from "../_shared/push.ts";
-import { crearBd } from "./bd.ts";
+import { crearBd } from "../_shared/bd.ts";
+import { crearAlarmaNtfy, mismoSecreto } from "../_shared/salud.ts";
 
 const entorno = (nombre: string) => Deno.env.get(nombre) ?? "";
 
@@ -26,16 +27,11 @@ const deps: Dependencias = {
   registrarAlerta: bd.registrarAlerta,
   enviarPush: push.enviar,
   terminar: bd.terminar,
+  reservarPeticion: bd.reservarPeticion,
+  alarma: crearAlarmaNtfy(entorno("ALARMA_NTFY_TEMA")),
+  olvidarDispositivo: bd.olvidarDispositivo,
   ahora: () => new Date(),
 };
-
-/** Compara sin dar pistas por el tiempo que tarda. */
-function mismoSecreto(a: string, b: string): boolean {
-  if (!a || a.length !== b.length) return false;
-  let diferencia = 0;
-  for (let i = 0; i < a.length; i++) diferencia |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diferencia === 0;
-}
 
 Deno.serve(async (peticion) => {
   if (!mismoSecreto(peticion.headers.get("x-cron-secreto") ?? "", entorno("CRON_SECRETO"))) {

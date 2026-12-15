@@ -449,9 +449,12 @@
     }
   },
 
-  // La función «comprobar» no exige sesión de usuario: la protege el secreto del cron (CRON_SECRETO).
+  // «comprobar» y «salud» no exigen sesión de usuario: las protege el secreto del cron (CRON_SECRETO).
   "functions": {
     "comprobar": {
+      "verify_jwt": false
+    },
+    "salud": {
       "verify_jwt": false
     }
   },
