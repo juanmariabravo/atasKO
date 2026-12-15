@@ -1,8 +1,9 @@
 // Adaptadores de tráfico. Todos cumplen el mismo contrato:
 // reciben origen, destino y hora de salida, y devuelven minutos.
-// Este archivo está pensado para reutilizarse en la app definitiva.
 
-export type Consulta = { origen: string; destino: string; salida: Date };
+/** Un lugar: el texto que escribió el usuario y, si se conocen (de CartoCiudad), sus coordenadas. */
+export type Lugar = { texto: string; lat?: number | null; lon?: number | null };
+export type Consulta = { origen: Lugar; destino: Lugar; salida: Date };
 
 export interface Proveedor {
   nombre: string;
@@ -47,14 +48,13 @@ type Punto = { type: "Point"; coordinates: [longitud: number, latitud: number] }
 /**
  * TomTom Orbis Maps: Geocoding API v2 y Routing API v3.
  * Todos los servicios de TomTom deben ser de Orbis: no se mezclan con los de "TomTom Maps".
+ * Sus condiciones no permiten guardar ni reutilizar búsquedas (Cache-Control: no-cache):
+ * si un lugar no trae coordenadas, se busca en cada consulta.
  */
 export function crearTomTom(
   clave: string,
   alLocalizar?: (direccion: string, encontrada: string) => void,
 ): Proveedor {
-  // Solo en memoria: evita repetir la búsqueda de cada dirección mientras el script está abierto.
-  const puntos = new Map<string, Punto>();
-
   // La cabecera Attributes es obligatoria: indica qué campos debe devolver.
   const cabeceras = (version: string, campos: string) => ({
     "TomTom-Api-Key": clave,
@@ -62,9 +62,8 @@ export function crearTomTom(
     Attributes: campos,
   });
 
-  async function localizar(direccion: string): Promise<Punto> {
-    const conocido = puntos.get(direccion);
-    if (conocido) return conocido;
+  async function localizar({ texto: direccion, lat, lon }: Lugar): Promise<Punto> {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) return { type: "Point", coordinates: [lon!, lat!] };
     const parametros = new URLSearchParams({ query: direccion, countryCodesIso2: "ES", maxResults: "1" });
     const datos = await pedirJson("TomTom", `https://api.tomtom.com/maps/orbis/places/geocode?${parametros}`, {
       headers: cabeceras("2", "results(title,position)"),
@@ -74,10 +73,8 @@ export function crearTomTom(
     if (!Number.isFinite(longitud) || !Number.isFinite(latitud)) {
       throw new Error(`TomTom: no encuentra la dirección "${direccion}"`);
     }
-    const punto: Punto = { type: "Point", coordinates: [longitud, latitud] };
-    puntos.set(direccion, punto);
     alLocalizar?.(direccion, resultado.title ?? "sin nombre");
-    return punto;
+    return { type: "Point", coordinates: [longitud, latitud] };
   }
 
   return {
@@ -111,8 +108,9 @@ export function crearGoogle(clave: string): Proveedor {
           "X-Goog-FieldMask": "routes.duration",
         },
         body: JSON.stringify({
-          origin: { address: origen },
-          destination: { address: destino },
+          // Google recibe el texto: así no se mezclan coordenadas de otro proveedor con sus datos.
+          origin: { address: origen.texto },
+          destination: { address: destino.texto },
           travelMode: "DRIVE",
           routingPreference: "TRAFFIC_AWARE",
           departureTime: salidaFutura(salida),

@@ -22,7 +22,8 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 - Única regla de alerta: previsión > máximo del usuario. Un aviso por viaje y día como mucho.
 - El servidor comprueba; el móvil solo recibe el push. Cada viaje guarda su próxima comprobación en UTC y su zona horaria.
 - Comprobaciones con clave única (viaje y fecha), `FOR UPDATE SKIP LOCKED` y descarte si ya pasó la hora de salida.
-- Proveedor intercambiable con el contrato `Proveedor` (origen, destino, salida → minutos). TomTom solo con Orbis Maps.
+- Proveedor intercambiable con el contrato `Proveedor` (lugares de origen y destino, salida → minutos). TomTom solo con Orbis Maps.
+- Direcciones: las coordenadas se guardan solo si vienen de CartoCiudad (IGN, CC BY 4.0) o las eligió el usuario. Nunca guardar ni cachear resultados de TomTom (`Cache-Control: no-cache`) ni de Google. El servidor solo acepta de CartoCiudad portales del municipio escrito (`interpretar`); en la app, el usuario confirmará la dirección. La app debe citar «CC BY 4.0 www.scne.es/productos.html#CartoCiudad» en sus créditos.
 - No guardar los minutos que devuelve Google. Si un proveedor falla: «sin datos», nunca «normal».
 - Coste cero: no añadir servicios de pago ni dependencias sin consultarlo.
 - Topes de peticiones por proveedor (diario y mensual) en la tabla `limites`; cada consulta pasa por `reservar_peticion`. Alarmas del servidor por ntfy (`ALARMA_NTFY_TEMA`).

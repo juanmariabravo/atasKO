@@ -1,6 +1,7 @@
 // Acceso a la base de datos a través de la API REST de Supabase (PostgREST), sin dependencias.
 // Usa la clave de servicio: solo se ejecuta en el servidor.
 
+import type { Coordenadas } from "./cartociudad.ts";
 import type { EstadoFinal, Reclamada } from "./motor.ts";
 import type { EstadoPlanificador } from "./salud.ts";
 
@@ -48,9 +49,21 @@ export function crearBd(url: string, clave: string) {
       });
     },
 
-    async reservarPeticion(proveedor: string): Promise<{ permitida: boolean; alarma: string | null }> {
-      const [fila] = await pedir("rpc/reservar_peticion", { method: "POST", body: JSON.stringify({ p_proveedor: proveedor }) });
+    async reservarPeticion(proveedor: string, peticiones: number): Promise<{ permitida: boolean; alarma: string | null }> {
+      const [fila] = await pedir("rpc/reservar_peticion", {
+        method: "POST",
+        body: JSON.stringify({ p_proveedor: proveedor, p_peticiones: peticiones }),
+      });
       return fila;
+    },
+
+    async guardarCoordenadas(viajeId: string, extremo: "origen" | "destino", texto: string, c: Coordenadas): Promise<void> {
+      // Solo si el texto sigue siendo el mismo: si el usuario lo cambió entre tanto, estas coordenadas ya no valen.
+      const filtro = `id=eq.${encodeURIComponent(viajeId)}&${extremo}=eq.${encodeURIComponent(texto)}`;
+      await pedir(`viajes?${filtro}`, {
+        method: "PATCH",
+        body: JSON.stringify({ [`${extremo}_lat`]: c.lat, [`${extremo}_lon`]: c.lon, [`${extremo}_encontrado`]: c.encontrada }),
+      });
     },
 
     async olvidarDispositivo(token: string): Promise<void> {

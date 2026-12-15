@@ -5,11 +5,11 @@ import { procesarTodas, type Dependencias } from "../_shared/motor.ts";
 import { crearGoogle, crearTomTom, type Proveedor } from "../_shared/proveedores.ts";
 import { crearExpoPush } from "../_shared/push.ts";
 import { crearBd } from "../_shared/bd.ts";
+import { buscarEnCartoCiudad } from "../_shared/cartociudad.ts";
 import { crearAlarmaNtfy, mismoSecreto } from "../_shared/salud.ts";
 
 const entorno = (nombre: string) => Deno.env.get(nombre) ?? "";
 
-// Fuera del manejador: mientras la función sigue caliente, TomTom no repite la búsqueda de direcciones.
 const proveedores: Record<string, Proveedor | undefined> = {
   tomtom: entorno("TOMTOM_API_KEY") ? crearTomTom(entorno("TOMTOM_API_KEY")) : undefined,
   google: entorno("GOOGLE_API_KEY") ? crearGoogle(entorno("GOOGLE_API_KEY")) : undefined,
@@ -30,6 +30,8 @@ const deps: Dependencias = {
   reservarPeticion: bd.reservarPeticion,
   alarma: crearAlarmaNtfy(entorno("ALARMA_NTFY_TEMA")),
   olvidarDispositivo: bd.olvidarDispositivo,
+  ubicar: buscarEnCartoCiudad,
+  guardarCoordenadas: bd.guardarCoordenadas,
   ahora: () => new Date(),
 };
 

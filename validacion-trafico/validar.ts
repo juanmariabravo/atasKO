@@ -57,7 +57,7 @@ async function comprobar(ruta: Ruta, proveedores: Proveedor[], salida: Date, reg
   console.log(`\n${ruta.nombre} (tu rango: ${ruta.minimo} a ${ruta.maximo} min)`);
   await Promise.all(proveedores.map(async (proveedor) => {
     try {
-      const minutos = await proveedor.minutosPrevistos({ origen: ruta.origen, destino: ruta.destino, salida });
+      const minutos = await proveedor.minutosPrevistos({ origen: { texto: ruta.origen }, destino: { texto: ruta.destino }, salida });
       const aviso = hayAtasco(minutos, ruta);
       console.log(`  ${proveedor.nombre}: ${minutos} min ${aviso ? "→ AVISO" : "→ normal"}`);
       if (!registrar) return;

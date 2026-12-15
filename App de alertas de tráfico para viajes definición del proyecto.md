@@ -103,14 +103,16 @@ Con el rango manual basta una petición por viaje. Una persona que va y vuelve d
 | --- | --- | --- |
 | Gratis al mes | 20.000 peticiones, sin tarjeta ([precios](https://docs.tomtom.com/pricing)) | 5.000 con tráfico; exige cuenta de facturación ([precios](https://developers.google.com/maps/billing-and-pricing/pricing)) |
 | Precio después | Por confirmar: la página consultada no mostraba importes | 10 $ por 1.000, con descuento por volumen |
-| Guardar resultados | Por confirmar en sus condiciones | Los tiempos de ruta, no ([políticas](https://developers.google.com/maps/documentation/routes/policies)) |
+| Guardar resultados | No: ni coordenadas ni búsquedas (`Cache-Control: no-cache`) | Los tiempos de ruta, no ([políticas](https://developers.google.com/maps/documentation/routes/policies)) |
 | Presentación | Por confirmar | Atribución a Google Maps; si hay mapa, debe ser de Google |
 
 El proveedor se elige en dos niveles: un valor general que se cambia en el servidor sin publicar una versión nueva y, en los ajustes del usuario, «TomTom» o «Google». Ambos cumplen el mismo contrato: reciben origen, destino y hora de salida, y devuelven minutos.
 
 El MVP no incrusta mapas. Así evita mezclar datos de un proveedor con el mapa de otro; el aviso abre la ruta en Google Maps o Waze.
 
-Para no pagar por sorpresa, el servidor corta al llegar a un tope diario y a uno mensual, con alarma al 80 %: 160 al día y 4.800 al mes con Google; 300 al día y 6.500 al mes con TomTom. El de TomTom es prudente porque cada consulta puede gastar hasta 3 peticiones (2 búsquedas de dirección y la ruta) mientras no se guarden las coordenadas. Los topes se cambian en el servidor sin publicar una versión nueva.
+Las direcciones se convierten en coordenadas con [CartoCiudad](https://www.cartociudad.es/web/portal/faq), el callejero oficial del IGN: es gratuito, admite uso comercial citando la fuente (CC BY 4.0) y sus coordenadas sí se pueden guardar. Así TomTom solo calcula la ruta: 1 petición por consulta en lugar de 3. Si CartoCiudad no encuentra una dirección con seguridad, TomTom la busca en cada consulta, sin guardarla. Pendiente de confirmar con CNIG (consulta@cnig.es) que guardar sus coordenadas está permitido de forma expresa.
+
+Para no pagar por sorpresa, el servidor corta al llegar a un tope diario y a uno mensual, con alarma al 80 %: 160 al día y 4.800 al mes con Google; 900 al día y 19.000 al mes con TomTom. Los topes se cambian en el servidor sin publicar una versión nueva.
 
 Coste mensual con Google al crecer, una comprobación por viaje:
 
@@ -222,5 +224,6 @@ Pendiente de decidir:
 
 - [ ] ¿Precio y límites del plan gratuito?
 - [ ] ¿Permite TomTom usar su cuota gratuita en una app comercial?
+- [ ] Confirmar con CNIG que se pueden guardar las coordenadas de CartoCiudad
 - [ ] ¿Qué trámites fiscales exige empezar a cobrar? Consultarlo con una gestoría
 - [ ] Nombre y marca

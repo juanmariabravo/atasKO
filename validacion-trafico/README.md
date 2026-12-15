@@ -27,7 +27,7 @@ Si usas Google, fija en Google Cloud una cuota diaria de 160 peticiones para la 
 
 ## Ten en cuenta
 
-- La primera vez que usa una dirección, el script muestra cómo la ha entendido TomTom. Si no es la tuya, añade número, código postal y ciudad en `rutas.json`.
+- Cada vez que consulta una dirección, el script muestra cómo la ha entendido TomTom. Si no es la tuya, añade número, código postal y ciudad en `rutas.json`.
 - Mientras `vigilar` está en marcha, el ordenador debe estar encendido y sin suspenderse.
 - Anota también los días normales: sirven para detectar atascos que no se avisaron.
 - Si pruebas los dos proveedores y ambos avisan, recibirás dos notificaciones.

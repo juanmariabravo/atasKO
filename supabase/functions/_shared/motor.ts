@@ -2,7 +2,8 @@
 // No sabe nada de HTTP ni de la base de datos: recibe esas piezas en `Dependencias`, así se prueba con `node --test`.
 
 import { hayAtasco, textoAviso } from "./alertas.ts";
-import type { Proveedor } from "./proveedores.ts";
+import type { Coordenadas } from "./cartociudad.ts";
+import type { Lugar, Proveedor } from "./proveedores.ts";
 import type { MensajePush, ResultadoPush } from "./push.ts";
 
 /** Fila que devuelve la función reclamar_comprobaciones de la base de datos. */
@@ -19,6 +20,10 @@ export type Reclamada = {
   maximo: number;
   proveedor: string;
   usuario_id: string | null;
+  origen_lat: number | null;
+  origen_lon: number | null;
+  destino_lat: number | null;
+  destino_lon: number | null;
 };
 
 export type EstadoFinal = "normal" | "aviso" | "sin_datos" | "descartada";
@@ -32,7 +37,11 @@ export type Dependencias = {
   enviarPush(mensajes: MensajePush[]): Promise<ResultadoPush[]>;
   terminar(id: number, estado: EstadoFinal, error?: string): Promise<void>;
   /** Cuenta una consulta contra los topes del proveedor. Si no se permite, no se consulta. */
-  reservarPeticion(proveedor: string): Promise<{ permitida: boolean; alarma: string | null }>;
+  reservarPeticion(proveedor: string, peticiones: number): Promise<{ permitida: boolean; alarma: string | null }>;
+  /** Busca una dirección en CartoCiudad. Null si no la encuentra con seguridad. */
+  ubicar(texto: string): Promise<Coordenadas | null>;
+  /** Guarda las coordenadas del viaje, solo si su texto no ha cambiado entre tanto. */
+  guardarCoordenadas(viajeId: string, extremo: "origen" | "destino", texto: string, coordenadas: Coordenadas): Promise<void>;
   /** Avisa al responsable del servicio (topes cerca del límite, fallos). */
   alarma(texto: string): Promise<void>;
   /** Borra un móvil que ya no puede recibir avisos (app desinstalada). */
@@ -48,8 +57,20 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
     return "descartada";
   }
 
+  // TomTom necesita coordenadas; las suyas no se pueden guardar, las de CartoCiudad sí.
+  // Google recibe el texto de la dirección y no las necesita.
+  let origen: Lugar = { texto: c.origen };
+  let destino: Lugar = { texto: c.destino };
+  let peticiones = 1;
+  if (c.proveedor === "tomtom") {
+    origen = await completarLugar(c, "origen", deps);
+    destino = await completarLugar(c, "destino", deps);
+    // Cada lugar sin coordenadas cuesta una búsqueda de TomTom además de la ruta.
+    peticiones += [origen, destino].filter((l) => l.lat === undefined).length;
+  }
+
   // Topes de peticiones: así la cuota gratuita no se agota por sorpresa.
-  const reserva = await deps.reservarPeticion(c.proveedor);
+  const reserva = await deps.reservarPeticion(c.proveedor, peticiones);
   if (reserva.alarma) {
     await deps.alarma(reserva.alarma).catch((e) => console.error(`Alarma no enviada: ${(e as Error).message}`));
   }
@@ -60,7 +81,7 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
 
   let minutos: number;
   try {
-    minutos = await deps.proveedor(c.proveedor).minutosPrevistos({ origen: c.origen, destino: c.destino, salida });
+    minutos = await deps.proveedor(c.proveedor).minutosPrevistos({ origen, destino, salida });
   } catch (error) {
     // Si el proveedor falla: «sin datos», nunca «normal».
     await deps.terminar(c.id, "sin_datos", (error as Error).message);
@@ -100,6 +121,27 @@ export async function procesar(c: Reclamada, deps: Dependencias): Promise<Estado
   }
   await deps.terminar(c.id, "aviso", error);
   return "aviso";
+}
+
+/** Coordenadas del lugar: las guardadas o, si faltan, las de CartoCiudad (que se guardan para la próxima vez). */
+async function completarLugar(c: Reclamada, extremo: "origen" | "destino", deps: Dependencias): Promise<Lugar> {
+  const texto = c[extremo];
+  const lat = c[`${extremo}_lat`];
+  const lon = c[`${extremo}_lon`];
+  if (lat !== null && lon !== null) return { texto, lat, lon };
+  let encontradas: Coordenadas | null = null;
+  try {
+    encontradas = await deps.ubicar(texto);
+  } catch (error) {
+    console.error(`Comprobación ${c.id}: ${(error as Error).message}`);
+  }
+  if (!encontradas) return { texto };
+  try {
+    await deps.guardarCoordenadas(c.viaje_id, extremo, texto, encontradas);
+  } catch (error) {
+    console.error(`Comprobación ${c.id}: no se guardaron las coordenadas: ${(error as Error).message}`);
+  }
+  return { texto, lat: encontradas.lat, lon: encontradas.lon };
 }
 
 /**
