@@ -7,7 +7,7 @@ Fase 1 de una app móvil que avisa al usuario cuando un viaje programado en coch
 - El usuario escribe su rango usual (mínimo y máximo). No se calcula con un histórico.
 - Única regla de alerta: previsión > máximo. Un aviso por viaje y día como mucho.
 - Antelación de 5 minutos por defecto, configurable por viaje.
-- El proveedor es intercambiable. Todo proveedor cumple la interfaz `Proveedor` de `proveedores.ts`.
+- El proveedor es intercambiable. Todo proveedor cumple la interfaz `Proveedor` de `supabase/functions/_shared/proveedores.ts`, compartido con el servidor.
 - TomTom se usa solo con Orbis Maps (Geocoding v2, Routing v3). No mezclar con las API de «TomTom Maps», la generación anterior.
 - No guardar los minutos que devuelve Google: sus condiciones no lo permiten. Solo se registra si hubo aviso.
 - Si un proveedor falla, se muestra «sin datos». Nunca se da por normal.

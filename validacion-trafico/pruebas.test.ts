@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { crearGoogle, crearTomTom } from "./proveedores.ts";
+import { crearGoogle, crearTomTom } from "../supabase/functions/_shared/proveedores.ts";
 import { hayAtasco, instante, resumir, salidaPendiente, textoAviso, validarRutas, type Ruta } from "./reglas.ts";
 
 const ruta: Ruta = {

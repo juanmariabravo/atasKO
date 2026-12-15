@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { crearGoogle, crearTomTom, type Proveedor } from "./proveedores.ts";
+import { crearGoogle, crearTomTom, type Proveedor } from "../supabase/functions/_shared/proveedores.ts";
 import {
   fechaLocal, hayAtasco, resumir, salidaPendiente, textoAviso, validarRutas,
   type Comprobacion, type Ruta, type Viaje,

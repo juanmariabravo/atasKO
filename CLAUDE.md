@@ -7,8 +7,8 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 | Carpeta | Qué contiene |
 | --- | --- |
 | `validacion-trafico/` | Fase 1: script de Node que consulta TomTom y Google. Tiene su propio `CLAUDE.md` |
-| `compartido/` | Reglas y proveedores comunes a servidor y app (pendiente: se moverán desde `validacion-trafico/`) |
-| `supabase/` | Migraciones, Edge Functions y cron (pendiente) |
+| `supabase/functions/_shared/` | Código común sin dependencias: proveedores de tráfico, horarios, regla de alerta. Lo importan las Edge Functions (Deno) y el script de validación (Node) |
+| `supabase/` | Configuración local (`config.jsonc`), migraciones y Edge Functions |
 | `app/` | App con Expo y React Native (pendiente, fase 4) |
 
 ## Decisiones
@@ -24,6 +24,7 @@ App móvil que avisa a particulares en España cuando un viaje programado en coc
 
 ## Trabajo
 
-- TypeScript en todo el proyecto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
+- TypeScript en todo el proyecto. El código de `_shared/` debe funcionar en Node y en Deno: sin `enum`, `namespace` ni dependencias, imports con extensión `.ts`.
+- Pruebas: `npm test` desde la raíz (`node --test`). Supabase local: `npx supabase start` con Docker Desktop abierto. Pruebas escritas antes que la lógica, sobre todo en horarios, cambios de hora y reglas de alerta.
 - Textos de la app y del código en español.
 - Nunca leer, mostrar ni subir claves (`.env`).
