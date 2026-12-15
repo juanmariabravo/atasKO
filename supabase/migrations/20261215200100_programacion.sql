@@ -2,49 +2,40 @@
 -- la de su próxima salida. El planificador recoge cada minuto las que vencen.
 -- Postgres convierte la hora local a UTC con la zona del viaje, cambios de hora incluidos.
 
-/** Próxima salida del viaje posterior a p_desde, saltando los días que ya tienen comprobación. */
+/**
+ * Próxima salida del viaje posterior a p_desde, saltando los días que ya tienen comprobación.
+ * Cada día de la semana usa su propia hora; una fecha concreta manda sobre el día de la semana.
+ */
 create function public.proxima_salida(p_viaje_id uuid, p_desde timestamptz)
 returns table (fecha date, salida_en timestamptz)
-language plpgsql stable security definer set search_path = '' as $$
-#variable_conflict use_column
-declare
-  v public.viajes;
-  dia date;
-  salida timestamptz;
-begin
-  select * into v from public.viajes vj where vj.id = p_viaje_id;
-  if not found then
-    return;
-  end if;
-
-  if v.fecha is not null then
-    salida := (v.fecha + v.hora) at time zone v.zona;
-    if salida > p_desde and not exists (
-      select 1 from public.comprobaciones c where c.viaje_id = v.id and c.fecha = v.fecha
-    ) then
-      fecha := v.fecha;
-      salida_en := salida;
-      return next;
-    end if;
-    return;
-  end if;
-
-  -- Dos semanas bastan aunque el día de esta semana ya esté comprobado.
-  for i in 0..14 loop
-    dia := (p_desde at time zone v.zona)::date + i;
-    if extract(isodow from dia)::smallint = any (v.dias) then
-      salida := (dia + v.hora) at time zone v.zona;
-      if salida > p_desde and not exists (
-        select 1 from public.comprobaciones c where c.viaje_id = v.id and c.fecha = dia
-      ) then
-        fecha := dia;
-        salida_en := salida;
-        return next;
-        return;
-      end if;
-    end if;
-  end loop;
-end;
+language sql stable security definer set search_path = '' as $$
+  with viaje as (
+    select v.id, v.zona, (p_desde at time zone v.zona)::date as hoy
+    from public.viajes v where v.id = p_viaje_id
+  ),
+  candidatos as (
+    -- Fechas concretas, aunque falten semanas.
+    select h.fecha as dia, h.hora
+    from viaje, public.horarios h
+    where h.viaje_id = viaje.id and h.fecha >= viaje.hoy
+    union all
+    -- Días de la semana: dos semanas bastan aunque el de esta semana ya esté comprobado.
+    select d::date, h.hora
+    from viaje
+    cross join generate_series(viaje.hoy::timestamp, (viaje.hoy + 14)::timestamp, interval '1 day') d
+    join public.horarios h on h.viaje_id = viaje.id and h.dia = extract(isodow from d)
+    where not exists (
+      select 1 from public.horarios f where f.viaje_id = viaje.id and f.fecha = d::date
+    )
+  )
+  select c.dia, (c.dia + c.hora) at time zone viaje.zona as salida
+  from candidatos c, viaje
+  where (c.dia + c.hora) at time zone viaje.zona > p_desde
+    and not exists (
+      select 1 from public.comprobaciones x where x.viaje_id = viaje.id and x.fecha = c.dia
+    )
+  order by salida
+  limit 1;
 $$;
 
 /** Sustituye la comprobación pendiente del viaje por la de su próxima salida, si debe tenerla. */
@@ -179,8 +170,24 @@ begin
 end;
 $$;
 create trigger despues_de_guardar_viaje
-  after insert or update of activo, antelacion, fecha, dias, hora, zona on public.viajes
+  after insert or update of activo, antelacion, zona on public.viajes
   for each row execute function public.despues_de_guardar_viaje();
+
+-- Al añadir, cambiar o quitar un horario, se reprograma su viaje.
+create function public.despues_de_cambiar_horario() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op <> 'INSERT' then
+    perform public.programar_viaje(old.viaje_id);
+  end if;
+  if tg_op <> 'DELETE' and (tg_op = 'INSERT' or new.viaje_id <> old.viaje_id) then
+    perform public.programar_viaje(new.viaje_id);
+  end if;
+  return null;
+end;
+$$;
+create trigger despues_de_cambiar_horario after insert or update or delete on public.horarios
+  for each row execute function public.despues_de_cambiar_horario();
 
 -- Al cambiar la antelación general o el interruptor de avisos, se reprograman los viajes del usuario.
 create function public.despues_de_cambiar_perfil() returns trigger
@@ -208,5 +215,6 @@ revoke execute on function
   public.terminar_comprobacion(bigint, text, text, timestamptz),
   public.antes_de_guardar_viaje(),
   public.despues_de_guardar_viaje(),
+  public.despues_de_cambiar_horario(),
   public.despues_de_cambiar_perfil()
 from public, anon, authenticated;

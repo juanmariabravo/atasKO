@@ -1,7 +1,7 @@
 -- Cálculo de salidas, programación de comprobaciones y planificador.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(36);
 
 -- Usuarios de prueba: al crearlos, cada uno recibe perfil y cuenta personal.
 insert into auth.users (id, email, aud, role, instance_id) values
@@ -18,17 +18,24 @@ select set_config('prueba.cuenta', (select cuenta_id::text from public.miembros
   where usuario_id = 'a0000000-0000-0000-0000-000000000001'), true);
 
 -- Viajes inactivos: sirven para probar el cálculo sin que se programen solos.
-insert into public.viajes (id, cuenta_id, creado_por, nombre, origen, destino, minimo, maximo, dias, fecha, hora, activo) values
-  ('c0000000-0000-0000-0000-000000000001', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'Laborables', 'A', 'B', 25, 35, '{1,2,3,4,5}', null, '08:00', false),
-  ('c0000000-0000-0000-0000-000000000002', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'Diario', 'A', 'B', 25, 35, '{1,2,3,4,5,6,7}', null, '08:00', false),
-  ('c0000000-0000-0000-0000-000000000003', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'De madrugada', 'A', 'B', 25, 35, '{1,2,3,4,5,6,7}', null, '02:30', false),
-  ('c0000000-0000-0000-0000-000000000004', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'Jueves a medianoche', 'A', 'B', 25, 35, '{4}', null, '00:02', false),
-  ('c0000000-0000-0000-0000-000000000005', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'Puntual', 'A', 'B', 25, 35, null, '2026-12-20', '10:00', false);
+insert into public.viajes (id, cuenta_id, creado_por, nombre, origen, destino, minimo, maximo, activo)
+select ('c0000000-0000-0000-0000-00000000000' || n)::uuid, current_setting('prueba.cuenta')::uuid,
+  'a0000000-0000-0000-0000-000000000001', nombre, 'A', 'B', 25, 35, false
+from (values (1, 'Laborables'), (2, 'Diario'), (3, 'De madrugada'), (4, 'Jueves a medianoche'),
+             (5, 'Puntual'), (6, 'Cada día a su hora')) as v (n, nombre);
+
+-- Horarios: un día de la semana (1 = lunes ... 7 = domingo) o una fecha concreta, cada uno con su hora.
+insert into public.horarios (viaje_id, dia, fecha, hora)
+select 'c0000000-0000-0000-0000-000000000001'::uuid, d, null::date, '08:00'::time from generate_series(1, 5) d
+union all select 'c0000000-0000-0000-0000-000000000002', d, null, '08:00' from generate_series(1, 7) d
+union all select 'c0000000-0000-0000-0000-000000000003', d, null, '02:30' from generate_series(1, 7) d
+union all select 'c0000000-0000-0000-0000-000000000004', 4, null, '00:02'
+union all select 'c0000000-0000-0000-0000-000000000005', null, '2026-12-20', '10:00'
+union all select 'c0000000-0000-0000-0000-000000000005', null, '2027-02-01', '09:00'
+union all select 'c0000000-0000-0000-0000-000000000006', 1, null, '08:00'
+union all select 'c0000000-0000-0000-0000-000000000006', 3, null, '09:30'
+union all select 'c0000000-0000-0000-0000-000000000006', 5, null, '07:00'
+union all select 'c0000000-0000-0000-0000-000000000006', null, '2026-12-23', '11:00';
 
 -- proxima_salida: hora local → instante real
 select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000001', '2026-12-16 06:00Z')),
@@ -49,8 +56,23 @@ select is((select fecha from public.proxima_salida('c0000000-0000-0000-0000-0000
   '2026-12-17'::date, 'y su fecha local es el jueves');
 select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000005', '2026-12-16 00:00Z')),
   '2026-12-20 09:00Z'::timestamptz, 'un viaje puntual sale en su fecha');
-select is_empty($$ select * from public.proxima_salida('c0000000-0000-0000-0000-000000000005', '2026-12-21 00:00Z') $$,
-  'un viaje puntual ya pasado no vuelve a salir');
+select is_empty($$ select * from public.proxima_salida('c0000000-0000-0000-0000-000000000005', '2027-02-02 00:00Z') $$,
+  'pasada su última fecha, un viaje puntual no vuelve a salir');
+
+select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000005', '2026-12-21 00:00Z')),
+  '2027-02-01 08:00Z'::timestamptz, 'un viaje puntual con varias fechas pasa a la siguiente, aunque falten semanas');
+select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000006', '2026-12-14 06:00Z')),
+  '2026-12-14 07:00Z'::timestamptz, 'cada día tiene su hora: el lunes a las 8:00');
+select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000006', '2026-12-14 08:00Z')),
+  '2026-12-16 08:30Z'::timestamptz, 'el miércoles a las 9:30');
+select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000006', '2026-12-16 09:00Z')),
+  '2026-12-18 06:00Z'::timestamptz, 'y el viernes a las 7:00');
+select is((select salida_en from public.proxima_salida('c0000000-0000-0000-0000-000000000006', '2026-12-21 08:00Z')),
+  '2026-12-23 10:00Z'::timestamptz, 'una fecha concreta manda sobre la hora habitual de ese día');
+select throws_ok($$ insert into public.horarios (viaje_id, dia, hora) values ('c0000000-0000-0000-0000-000000000006', 1, '09:00') $$,
+  '23505', null, 'un día de la semana solo tiene una hora por viaje');
+select throws_ok($$ insert into public.horarios (viaje_id, dia, fecha, hora) values ('c0000000-0000-0000-0000-000000000006', 2, '2026-12-22', '09:00') $$,
+  '23514', null, 'un horario es o un día de la semana o una fecha, no las dos cosas');
 
 insert into public.comprobaciones (viaje_id, fecha, salida_en, comprobar_en, estado)
   values ('c0000000-0000-0000-0000-000000000001', '2026-12-16', '2026-12-16 07:00Z', '2026-12-16 06:55Z', 'normal');
@@ -58,9 +80,10 @@ select is((select fecha from public.proxima_salida('c0000000-0000-0000-0000-0000
   '2026-12-17'::date, 'un día ya comprobado no se repite: como mucho un aviso por viaje y día');
 
 -- Programación automática al crear o cambiar un viaje
-insert into public.viajes (id, cuenta_id, creado_por, nombre, origen, destino, minimo, maximo, fecha, hora) values
+insert into public.viajes (id, cuenta_id, creado_por, nombre, origen, destino, minimo, maximo) values
   ('c0000000-0000-0000-0000-000000000010', current_setting('prueba.cuenta')::uuid, 'a0000000-0000-0000-0000-000000000001',
-    'Pasado mañana', 'A', 'B', 25, 35, current_date + 2, '08:00');
+    'Pasado mañana', 'A', 'B', 25, 35);
+insert into public.horarios (viaje_id, fecha, hora) values ('c0000000-0000-0000-0000-000000000010', current_date + 2, '08:00');
 create temp view pendiente as
   select * from public.comprobaciones where viaje_id = 'c0000000-0000-0000-0000-000000000010' and estado = 'pendiente';
 
@@ -83,6 +106,11 @@ update public.perfiles set avisos_activos = false where id = 'a0000000-0000-0000
 select is_empty('select * from pendiente', 'con los avisos generales apagados no se comprueba nada');
 update public.perfiles set avisos_activos = true where id = 'a0000000-0000-0000-0000-000000000001';
 select isnt_empty('select * from pendiente', 'al volver a encenderlos se reprograma');
+update public.horarios set hora = '09:00' where viaje_id = 'c0000000-0000-0000-0000-000000000010';
+select is((select salida_en from pendiente), ((current_date + 2) + '09:00'::time) at time zone 'Europe/Madrid',
+  'al cambiar la hora de un día se reprograma');
+delete from public.horarios where viaje_id = 'c0000000-0000-0000-0000-000000000010';
+select is_empty('select * from pendiente', 'un viaje sin horarios no se comprueba');
 
 -- Planificador: reclamar, terminar y descartar
 update public.viajes set activo = true where id = 'c0000000-0000-0000-0000-000000000002';

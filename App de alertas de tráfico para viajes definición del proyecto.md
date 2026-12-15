@@ -19,9 +19,9 @@ El MVP hace una sola cosa bien: avisar a tiempo de que un viaje programado en co
 
 | Área | MVP (versión 1) | Versión 2 | Fuera de alcance por ahora |
 | --- | --- | --- | --- |
-| Viajes | Crear, editar, pausar y borrar; puntual o repetido por días de la semana | Excepciones por festivos, importar del calendario | Viajes compartidos entre usuarios |
+| Viajes | Crear, editar, pausar y borrar; puntual o repetido por días de la semana, con una hora de salida propia para cada día | Excepciones por festivos, importar del calendario | Viajes compartidos entre usuarios |
 | Rutas | Origen, destino y hasta 2 paradas; ruta más rápida | Ruta fija elegida en el mapa, alternativas | Navegación giro a giro |
-| Horario | Hora de salida | Hora de llegada opcional, además del aviso de atasco | Horarios de flotas y conductores |
+| Horario | Hora de salida, que puede ser distinta cada día | Hora de llegada opcional, además del aviso de atasco | Horarios de flotas y conductores |
 | Alertas | Aviso push de retraso, antelación configurable | Aviso anticipado, «ya se ha despejado», Live Activity | SMS, llamadas |
 | Ajustes | Interruptor global y por viaje, antelación, proveedor de tráfico, horas de silencio | Sugerencia para ajustar el rango | Reglas programables |
 | Cuenta | Google o email; borrar la cuenta desde la app | Plan de pago | Panel para empresas |
@@ -71,8 +71,8 @@ Tres reglas evitan los fallos típicos:
 | --- | --- |
 | Usuario | Cuenta, idioma, plan, proveedor, antelación general, interruptor global de avisos, horas de silencio |
 | Dispositivo | Token push, plataforma, última actividad |
-| Viaje | Cuenta, nombre, origen, destino, paradas, rango mínimo y máximo, avisos activos, antelación |
-| Horario | Fecha o días de la semana, hora local, zona horaria |
+| Viaje | Cuenta, nombre, origen, destino, paradas, rango mínimo y máximo, avisos activos, antelación, zona horaria |
+| Horario | Viaje, día de la semana o fecha concreta, hora local de salida de ese día (la zona horaria va en el viaje) |
 | Comprobación | Viaje, fecha, hora UTC, estado, clave única |
 | Alerta | Comprobación, hora de envío, valoración del usuario |
 

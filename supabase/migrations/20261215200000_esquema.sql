@@ -52,18 +52,28 @@ create table public.viajes (
   activo boolean not null default true,
   -- Sin antelación propia, se usa la general del usuario.
   antelacion smallint check (antelacion between 1 and 120),
-  -- Horario: o una fecha (viaje puntual) o días de la semana ISO (1 = lunes ... 7 = domingo).
-  fecha date,
-  dias smallint[] check (cardinality(dias) > 0 and dias <@ '{1,2,3,4,5,6,7}'),
-  hora time not null,
+  -- Zona horaria en la que se interpretan las horas de sus horarios.
   zona text not null default 'Europe/Madrid',
   creado_en timestamptz not null default now(),
   actualizado_en timestamptz not null default now(),
-  check (maximo >= minimo),
-  check ((fecha is null) <> (dias is null))
+  check (maximo >= minimo)
 );
 create index on public.viajes (cuenta_id);
 create index on public.viajes (creado_por);
+
+-- Horarios de un viaje: cada día de la semana con su propia hora de salida, o fechas concretas.
+-- Un viaje repetido tiene filas con «dia» (1 = lunes ... 7 = domingo); uno puntual, filas con «fecha».
+-- Si una fecha coincide con un día de la semana del mismo viaje, manda la fecha.
+create table public.horarios (
+  id uuid primary key default gen_random_uuid(),
+  viaje_id uuid not null references public.viajes on delete cascade,
+  dia smallint check (dia between 1 and 7),
+  fecha date,
+  hora time not null,
+  check ((dia is null) <> (fecha is null)),
+  unique (viaje_id, dia),
+  unique (viaje_id, fecha)
+);
 
 -- Una fila por viaje y fecha local de salida: la clave única impide comprobar o avisar dos veces el mismo día.
 -- No se guardan los minutos previstos: las condiciones de Google no lo permiten.
@@ -132,11 +142,12 @@ alter table public.miembros enable row level security;
 alter table public.perfiles enable row level security;
 alter table public.dispositivos enable row level security;
 alter table public.viajes enable row level security;
+alter table public.horarios enable row level security;
 alter table public.comprobaciones enable row level security;
 alter table public.alertas enable row level security;
 
 revoke all on public.cuentas, public.miembros, public.perfiles, public.dispositivos,
-  public.viajes, public.comprobaciones, public.alertas from anon;
+  public.viajes, public.horarios, public.comprobaciones, public.alertas from anon;
 
 create policy "ver sus cuentas" on public.cuentas for select to authenticated
   using (public.es_miembro(id));
@@ -159,6 +170,10 @@ create policy "cambiar viajes de sus cuentas" on public.viajes for update to aut
   using (public.es_miembro(cuenta_id)) with check (public.es_miembro(cuenta_id));
 create policy "borrar viajes de sus cuentas" on public.viajes for delete to authenticated
   using (public.es_miembro(cuenta_id));
+
+create policy "gestionar horarios de sus viajes" on public.horarios for all to authenticated
+  using (exists (select 1 from public.viajes v where v.id = viaje_id and public.es_miembro(v.cuenta_id)))
+  with check (exists (select 1 from public.viajes v where v.id = viaje_id and public.es_miembro(v.cuenta_id)));
 
 -- Comprobaciones y alertas las escribe solo el servidor; la app las lee.
 revoke insert, update, delete on public.comprobaciones, public.alertas from authenticated;
