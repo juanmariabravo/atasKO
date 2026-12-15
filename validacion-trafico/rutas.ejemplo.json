@@ -1,0 +1,21 @@
+[
+  {
+    "nombre": "Trabajo",
+    "origen": "Puerta del Sol, Madrid",
+    "destino": "Calle Mayor 10, Alcalá de Henares",
+    "salida": "08:00",
+    "dias": ["L", "M", "X", "J", "V"],
+    "minimo": 35,
+    "maximo": 50,
+    "antelacion": 5
+  },
+  {
+    "nombre": "Vuelta a casa",
+    "origen": "Calle Mayor 10, Alcalá de Henares",
+    "destino": "Puerta del Sol, Madrid",
+    "salida": "18:00",
+    "dias": ["L", "M", "X", "J", "V"],
+    "minimo": 35,
+    "maximo": 50
+  }
+]

@@ -1,0 +1,17 @@
+# Claves y datos personales
+.env
+.env.*
+!env.ejemplo
+
+# Dependencias y compilaciones
+node_modules/
+dist/
+.expo/
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Archivos de extensiones del editor, no del proyecto
+.github/modernize/
+.vscode/
