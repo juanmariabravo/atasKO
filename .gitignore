@@ -16,3 +16,6 @@ supabase/.branches/
 .github/modernize/
 .vscode/
 ContraseñaSupaBase.txt
+
+# Configuración de Firebase de la app (contiene una clave de API de Google)
+app/google-services.json

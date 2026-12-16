@@ -1,5 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { configurarAvisos, registrarMovil, useRespuestasAvisos } from "@/lib/avisos";
 import { ProveedorSesion, useSesion } from "@/lib/sesion";
 import { useColores } from "@/lib/tema";
 
@@ -14,6 +16,17 @@ export default function Raiz() {
 function Navegacion() {
   const { sesion, cargando } = useSesion();
   const c = useColores();
+  const usuario = sesion?.user.id;
+
+  useEffect(() => {
+    configurarAvisos().catch(() => {});
+  }, []);
+  // Cada vez que alguien entra, este móvil pasa a recibir sus avisos.
+  useEffect(() => {
+    if (usuario) registrarMovil().catch(() => {});
+  }, [usuario]);
+  useRespuestasAvisos(!!sesion);
+
   // Mientras se lee la sesión guardada se mantiene la pantalla de inicio del sistema.
   if (cargando) return null;
   return (

@@ -236,6 +236,9 @@ isOneToOne: false
               "destino": string,"destino_lat": number,"destino_lon": number,"fecha": string,"id": number,"intentos": number,"maximo": number,"nombre": string,"origen": string,"origen_lat": number,"origen_lon": number,"paradas": (string)[],"proveedor": string,"salida_en": string,"usuario_id": string,"viaje_id": string
             }[]
                            },
+"registrar_dispositivo":
+{ Args: { "p_plataforma": string,"p_token": string }; Returns: undefined
+                           },
 "reservar_peticion":
 { Args: { "p_ahora"?: string,"p_peticiones"?: number,"p_proveedor": string }; Returns: {
               "alarma": string,"permitida": boolean

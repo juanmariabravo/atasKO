@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Boton } from "@/componentes/Boton";
+import { olvidarMovil } from "@/lib/avisos";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { tamaños, useColores } from "@/lib/tema";
@@ -23,6 +24,7 @@ export default function Ajustes() {
         cargando={saliendo}
         onPress={async () => {
           setSaliendo(true);
+          await olvidarMovil().catch(() => {});
           await supabase.auth.signOut();
         }}
       />

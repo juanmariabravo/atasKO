@@ -3,6 +3,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(5);
 
+-- La prueba no depende de los datos locales: se quitan dentro de la transacción (se deshace al final).
+delete from public.alertas;
+delete from public.comprobaciones;
+
 insert into auth.users (id, email, aud, role, instance_id) values
   ('a0000000-0000-0000-0000-000000000001', 'ana@prueba.es', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000');
 insert into public.viajes (id, cuenta_id, creado_por, nombre, origen, destino, minimo, maximo, activo)
